@@ -1,0 +1,6 @@
+{
+  "_note": "Hand-set in-universe years, keyed by \"<series> <code>\", for episodes whose Memory Alpha page gives no usable date. Applied by scripts/fetch-episodes.js after parsing.",
+  "overrides": {
+    "VOY 4x23": {"year": 3074, "reason": "Memory Alpha: \"Far future\"; the Doctor's reactivation is about 700 years after 2374 (approximately 3074)."}
+  }
+}

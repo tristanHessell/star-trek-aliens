@@ -44,6 +44,9 @@ test('works out the in-universe year from the date or the stardate', () => {
   assert.strictEqual(parseYear({ date: '2124.5 ([[2267]])' }), 2267);
   assert.strictEqual(parseYear({ date: '[[2266]]' }), 2266);
   assert.strictEqual(parseYear({ stardate: '41153.7' }), 2364);
+  assert.strictEqual(parseYear({ date: "''Unknown'' ([[alternate timeline|alternate]] [[1944]])" }), 1944);
+  assert.strictEqual(parseYear({ date: '[[1968]]' }), 1968);
+  assert.strictEqual(parseYear({ date: '62314.8' }), 2385);
   assert.strictEqual(parseYear({ stardate: 'Unknown' }), null);
 });
 
