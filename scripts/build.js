@@ -39,18 +39,23 @@ function renderSvg({ series, aliens }) {
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Alien species by Star Trek series">`);
   series.forEach((s, i) => {
     const x = left + i * cell + cell / 2;
-    out.push(`<text class="col" x="${x}" y="${top - 12}" text-anchor="middle"><title>${esc(s.name)} (${s.start}–${s.end ?? 'present'})</title>${esc(s.id)}</text>`);
+    const tip = `${s.name} (${s.start}–${s.end ?? 'present'})`;
+    out.push(`<g class="tap" tabindex="0" data-tip="${esc(tip)}"><rect class="hit" x="${x - cell / 2}" y="0" width="${cell}" height="${top}"/><text class="col" x="${x}" y="${top - 12}" text-anchor="middle"><title>${esc(tip)}</title>${esc(s.id)}</text></g>`);
   });
   rows.forEach((a, r) => {
     const y = top + r * cell + cell / 2;
     const colour = QUADRANT_COLOURS[a.quadrant];
     if (r % 2 === 0) out.push(`<rect class="band" x="0" y="${y - cell / 2}" width="${width}" height="${cell}"/>`);
-    out.push(`<text class="row" x="${left - 10}" y="${y}" text-anchor="end" dominant-baseline="middle">${esc(a.name)}</text>`);
+    const where = series.filter((s) => a.presence[s.id]).map((s) => `${s.id} (${LEVEL_LABEL[a.presence[s.id]]})`).join(', ');
+    out.push(`<g class="tap" tabindex="0" data-tip="${esc(`${a.name}: ${where}`)}"><rect class="hit" x="0" y="${y - cell / 2}" width="${left}" height="${cell}"/><text class="row" x="${left - 10}" y="${y}" text-anchor="end" dominant-baseline="middle">${esc(a.name)}</text></g>`);
     series.forEach((s, i) => {
       const level = a.presence[s.id];
       const cx = left + i * cell + cell / 2;
-      if (!level) { out.push(`<circle class="empty" cx="${cx}" cy="${y}" r="2"/>`); return; }
-      out.push(`<circle cx="${cx}" cy="${y}" r="${4 + level * 3}" fill="${colour}" fill-opacity="${0.35 + level * 0.2}"><title>${esc(a.name)} in ${esc(s.name)}: ${LEVEL_LABEL[level]}</title></circle>`);
+      const tip = level ? `${a.name} in ${s.name}: ${LEVEL_LABEL[level]}` : `${a.name} not in ${s.name}`;
+      const dot = level
+        ? `<circle cx="${cx}" cy="${y}" r="${4 + level * 3}" fill="${colour}" fill-opacity="${0.35 + level * 0.2}"/>`
+        : `<circle class="empty" cx="${cx}" cy="${y}" r="2"/>`;
+      out.push(`<g class="tap" tabindex="0" data-tip="${esc(tip)}"><title>${esc(tip)}</title><rect class="hit" x="${cx - cell / 2}" y="${y - cell / 2}" width="${cell}" height="${cell}"/>${dot}</g>`);
     });
     const n = Object.keys(a.presence).length;
     const bx = left + series.length * cell + 12;
@@ -87,15 +92,31 @@ function renderPage(data) {
   svg .count { font-size: 11px; fill: var(--muted); }
   svg .band { fill: var(--band); }
   svg .empty { fill: var(--muted); opacity: .3; }
+  svg .hit { fill: transparent; }
+  svg .tap { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+  svg .tap.on .hit, svg .tap:focus-visible .hit { fill: var(--muted); fill-opacity: .25; }
+  #info { position: sticky; bottom: 0; margin: 1rem 0 0; padding: .75rem 1rem; border-radius: 8px; background: var(--band); color: var(--fg); min-height: 1.5em; box-shadow: 0 -2px 8px rgb(0 0 0 / .15); }
+  @media (max-width: 600px) { body { padding: 1rem .5rem; } h1 { font-size: 1.3rem; } }
 </style>
 </head>
 <body>
 <main>
 <h1>Aliens across Star Trek</h1>
-<p>Which species appear in which series. Bigger dots mean a bigger role: occasional, recurring, or main cast. Hover a dot for details.</p>
+<p>Which species appear in which series. Bigger dots mean a bigger role: occasional, recurring, or main cast. Tap or hover a dot, species or series for details.</p>
 <div class="legend">${legend}</div>
 ${renderSvg(data)}
+<div id="info" aria-live="polite">Tap a dot, species name or series for details.</div>
 </main>
+<script>
+  const info = document.getElementById('info');
+  let on;
+  const show = (g) => { if (on) on.classList.remove('on'); on = g; if (!g) return; g.classList.add('on'); info.textContent = g.dataset.tip; };
+  document.querySelector('svg').addEventListener('click', (e) => show(e.target.closest('.tap')));
+  document.querySelector('svg').addEventListener('focusin', (e) => show(e.target.closest('.tap')));
+  if (matchMedia('(hover: hover)').matches) {
+    document.querySelector('svg').addEventListener('mouseover', (e) => { const g = e.target.closest('.tap'); if (g) show(g); });
+  }
+</script>
 </body>
 </html>
 `;
