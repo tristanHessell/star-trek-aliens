@@ -25,7 +25,7 @@ The species × episode grid therefore overstates presence, especially for Lower 
 
 | Series | Species dropped (episode count) |
 |---|---|
-| PRO | Andorian (15), Trill (9), Kazon (6), Bajoran (5), Caitian (5), Talaxian (3), Xindi, Hirogen, Gorn, Denobulan, Changeling (2 each) |
+| PRO | Andorian (15), Trill (9), Kazon (6), Bajoran (5), Caitian (5), Talaxian (3), Hirogen, Gorn, Denobulan, Changeling (2 each) |
 | DIS | Cardassian (9), Bajoran (9), Betazoid (7), Ferengi (6), Gorn (5), Illyrian (3) |
 | PIC | Orion (8), Ferengi (7), Tellarite (6), Hirogen (2) |
 | DS9 | Tellarite (4), Orion (3) |

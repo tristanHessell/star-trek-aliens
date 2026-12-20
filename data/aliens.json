@@ -23,7 +23,7 @@
     {"name": "Kazon",      "quadrant": "Delta", "presence": {"VOY":2}},
     {"name": "Hirogen",    "quadrant": "Delta", "presence": {"VOY":2,"LD":1}},
     {"name": "Denobulan",  "quadrant": "Alpha", "presence": {"ENT":3}},
-    {"name": "Xindi",      "quadrant": "Alpha", "presence": {"ENT":2}},
+    {"name": "Xindi",      "quadrant": "Alpha", "presence": {"ENT":2,"PRO":1}},
     {"name": "Kelpien",    "quadrant": "Beta",  "presence": {"DIS":3,"LD":1}},
     {"name": "Caitian",    "quadrant": "Alpha", "presence": {"TAS":3,"LD":3}},
     {"name": "Aenar",      "quadrant": "Alpha", "presence": {"ENT":1,"SNW":3}},
