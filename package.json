@@ -7,7 +7,7 @@
     "test": "node --test",
     "prepare": "husky",
     "build": "node scripts/build.js",
-    "fetch": "node scripts/fetch-episodes.js"
+    "fetch": "NODE_USE_ENV_PROXY=1 node --no-warnings scripts/fetch-episodes.js"
   },
   "repository": {
     "type": "git",

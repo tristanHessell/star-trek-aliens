@@ -64,7 +64,10 @@ function renderEpisodeSvg({ aliens, episodes, series }, order) {
     const x = left + i * cell;
     if (i === 0 || eps[i - 1].series !== e.series) {
       shade = !shade;
-      if (x >= seriesEnd) { out.push(`<text class="col" x="${x + 2}" y="${top - 36}">${esc(e.series)}</text>`); seriesEnd = x + 34; }
+      // Label a run only if it is wide enough to hold the label, so short interleaved runs don't mislabel long ones.
+      let len = 1;
+      while (eps[i + len] && eps[i + len].series === e.series) len++;
+      if (x >= seriesEnd && len * cell >= 26) { out.push(`<text class="col" x="${x + 2}" y="${top - 36}">${esc(e.series)}</text>`); seriesEnd = x + 34; }
     }
     if (shade) out.push(`<rect class="band" x="${x}" y="${top - 30}" width="${cell}" height="${height - top + 30}"/>`);
     const mark = ORDERS[order].mark(e);
@@ -85,7 +88,7 @@ function renderEpisodeSvg({ aliens, episodes, series }, order) {
       if (!e.aliens.includes(a.name)) return;
       const cx = left + i * cell + cell / 2;
       const tip = `${a.name} in ${e.series} ${e.code} "${e.title}" (aired ${e.aired}, set in ${e.year}${e.yearEstimated ? ' (estimated)' : ''})`;
-      out.push(`<g class="tap" tabindex="0" data-tip="${esc(tip)}"><title>${esc(tip)}</title><rect class="hit" x="${cx - cell / 2}" y="${y - row / 2}" width="${cell}" height="${row}"/><circle cx="${cx}" cy="${y}" r="${dot}" fill="${colour}" fill-opacity="0.85"/></g>`);
+      out.push(`<g class="tap" tabindex="0" data-tip="${esc(tip)}"><rect class="hit" x="${cx - cell / 2}" y="${y - row / 2}" width="${cell}" height="${row}"/><circle cx="${cx}" cy="${y}" r="${dot}" fill="${colour}" fill-opacity="0.85"/></g>`);
     });
     out.push(`<text class="count" x="${left + eps.length * cell + 10}" y="${y}" dominant-baseline="middle">${n}</text>`);
   });
@@ -197,7 +200,7 @@ ${renderSvg(data)}
 <div class="scroll">${renderEpisodeSvg(data, 'aired')}</div>
 </section>
 <section class="view" data-view="universe" hidden>
-<p class="note">The same episodes in in-universe chronological order, from Enterprise (2151) to Discovery's 32nd century; episodes set in the same year keep air-date order. Year labels mark the in-universe year.</p>
+<p class="note">The same episodes in in-universe chronological order, from time-travel trips to the 20th century to Discovery's 32nd century; episodes set in the same year keep air-date order. Year labels mark the in-universe year.</p>
 <div class="scroll">${renderEpisodeSvg(data, 'universe')}</div>
 </section>
 <div id="info" aria-live="polite">Tap a dot, species name, series or episode for details.</div>

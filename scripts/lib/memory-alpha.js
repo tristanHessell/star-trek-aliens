@@ -2,12 +2,6 @@
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 
-// Memory Alpha category holding each series' episode pages.
-const CATEGORIES = {
-  TOS: 'TOS episodes', TAS: 'TAS episodes', TNG: 'TNG episodes', DS9: 'DS9 episodes', VOY: 'VOY episodes',
-  ENT: 'ENT episodes', DIS: 'DIS episodes', PIC: 'PIC episodes', LD: 'LD episodes', PRO: 'PRO episodes', SNW: 'SNW episodes',
-};
-
 // Drop wiki markup: [[a|b]] -> b, [[a]] -> a, {{x|y}} -> y, <ref>…</ref>, other tags and bold/italic quotes.
 function plain(s) {
   return String(s)
@@ -63,8 +57,11 @@ function parseAirDate(raw) {
 
 // In-universe year: from the infobox date, else from a five-digit (TNG-era) stardate, else null.
 function parseYear(fields) {
-  const date = plain(fields.date || fields.year || '');
-  const y = date.match(/\b(2[0-9]\d\d|3[0-2]\d\d)\b/);
+  const raw = fields.date || fields.year || '';
+  // Prefer a linked year ("1709.2 ([[2266]])"), since four-digit TOS stardates look like years.
+  const linked = raw.match(/\[\[(2[0-9]\d\d|3[0-2]\d\d)(?:\|[^\]]*)?\]\]/);
+  if (linked) return Number(linked[1]);
+  const y = plain(raw).replace(/\d+\.\d+/g, '').match(/\b(2[0-9]\d\d|3[0-2]\d\d)\b/);
   if (y) return Number(y[1]);
   const sd = plain(fields.stardate || '').match(/\b(4\d{4}|5\d{4})(?:\.\d+)?\b/);
   if (sd) return 2323 + Math.floor(Number(sd[1]) / 1000);
@@ -81,48 +78,59 @@ function linkTargets(wikitext) {
   return out;
 }
 
-// Text of the "Species" section(s) of the references, if the page has one.
-function speciesSections(wikitext) {
-  const re = /^(=+)\s*(?:Species|Species references)\s*\1\s*$/gim;
+// Text under the "Summary" and "Links and references" headings: where a page links the species and characters
+// seen or named in the episode, and its cast list (quotes and background notes are left out).
+function storySections(wikitext) {
+  const heads = [...wikitext.matchAll(/^(=+)\s*(.+?)\s*\1\s*$/gm)].map((m) => ({ level: m[1].length, name: m[2].toLowerCase(), at: m.index, body: m.index + m[0].length }));
   const chunks = [];
-  let m;
-  while ((m = re.exec(wikitext))) {
-    const rest = wikitext.slice(m.index + m[0].length);
-    const next = rest.search(/^=+[^=].*=+\s*$/m);
-    chunks.push(next < 0 ? rest : rest.slice(0, next));
-  }
+  heads.forEach((h, i) => {
+    if (!['summary', 'links and references', 'references'].includes(h.name)) return;
+    const end = heads.slice(i + 1).find((n) => n.level <= h.level);
+    chunks.push(wikitext.slice(h.body, end ? end.at : undefined));
+  });
   return chunks.join('\n');
 }
 
-// Species (by aliens.json name) linked from the episode page. Links in a Species section count first;
-// pages without one fall back to any link to a known species, or to its "<name> people" style variants.
-function speciesIn(wikitext, names) {
-  const section = speciesSections(wikitext);
-  const targets = linkTargets(section || wikitext);
-  const found = [];
-  for (const n of names) {
-    const variants = [n, `${n}s`, `${n} species`, `${n}s (species)`, `${n} (species)`];
-    if (variants.some((v) => targets.has(v))) found.push(n);
+// Species (by aliens.json name) linked from the episode's summary and references (the whole page if it has
+// neither), directly or through a linked character from `characters` (page title -> species).
+function speciesIn(wikitext, names, characters = {}) {
+  const targets = linkTargets(storySections(wikitext) || wikitext);
+  const via = new Set(Object.entries(characters).filter(([c]) => targets.has(c)).map(([, sp]) => sp));
+  return names.filter((n) => via.has(n) || [n, `${n}s`, `${n} (species)`, `${n}s (species)`].some((v) => targets.has(v)));
+}
+
+// Parse a Lua data module of the form `return { ["Key"] = value, … }` or `return { TOS = { "a", "b" }, … }`.
+function parseLuaTable(src) {
+  const str = (q) => q.slice(1, -1).replace(/\\(.)/g, '$1');
+  const out = {};
+  const nested = /(\w+)\s*=\s*\{([^{}]*)\}/g;
+  let m, any = false;
+  while ((m = nested.exec(src))) {
+    any = true;
+    out[m[1]] = [...m[2].matchAll(/"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'/g)].map((x) => (x[1] ?? x[2]).replace(/\\(.)/g, '$1'));
   }
-  return found;
+  if (any) return out;
+  for (const e of src.matchAll(/\[\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s*\]\s*=\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|-?\d+)/g)) {
+    out[str(e[1])] = /^["']/.test(e[2]) ? str(e[2]) : Number(e[2]);
+  }
+  return out;
 }
 
-// One episode record (or null if the page is not an episode of a known series).
-function parseEpisode(title, wikitext, names, seriesId) {
-  const f = sidebarFields(wikitext);
-  const aired = parseAirDate(f.airdate || f['air date'] || '');
-  if (!aired) return null;
-  const season = (plain(f.season || '').match(/\d+/) || [])[0];
-  const number = (plain(f.episode || f.number || '').match(/\d+/) || [])[0];
-  const code = season && number ? `${season}x${String(number).padStart(2, '0')}` : (plain(f.production || '') || '?');
-  return {
-    series: seriesId,
-    code,
-    title: title.replace(/ \(episode\)$/, ''),
-    aired,
-    year: parseYear(f),
-    aliens: speciesIn(wikitext, names),
-  };
+// Episode list for every series from Memory Alpha's EpisodeData modules (CP = titles per series, N = code, Y/M/D = air date).
+function episodeIndex({ CP, N, Y, M, D }) {
+  const out = [];
+  for (const [series, titles] of Object.entries(CP)) {
+    for (const title of titles) {
+      if (Y[title] == null || M[title] == null || D[title] == null) continue;
+      out.push({ series, title, code: N[title] || '?', aired: `${Y[title]}-${String(M[title]).padStart(2, '0')}-${String(D[title]).padStart(2, '0')}` });
+    }
+  }
+  return out;
 }
 
-module.exports = { CATEGORIES, plain, sidebarFields, parseAirDate, parseYear, linkTargets, speciesIn, parseEpisode };
+// The in-universe year and species of one episode page.
+function parseEpisodePage(wikitext, names, characters) {
+  return { year: parseYear(sidebarFields(wikitext)), aliens: speciesIn(wikitext, names, characters) };
+}
+
+module.exports = { plain, sidebarFields, parseAirDate, parseYear, linkTargets, storySections, speciesIn, parseLuaTable, episodeIndex, parseEpisodePage };
