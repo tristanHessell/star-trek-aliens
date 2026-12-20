@@ -1,4 +1,4 @@
-// Generates dist/index.html: a matrix of alien species × Star Trek series.
+// Generates dist/index.html: matrices of alien species × Star Trek series, and × individual episodes.
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -9,10 +9,11 @@ const LEVEL_LABEL = { 1: 'occasional', 2: 'recurring', 3: 'main cast / central' 
 function loadData(root = ROOT) {
   const series = JSON.parse(fs.readFileSync(path.join(root, 'data/series.json'), 'utf8'));
   const { aliens } = JSON.parse(fs.readFileSync(path.join(root, 'data/aliens.json'), 'utf8'));
-  return { series, aliens };
+  const { episodes } = JSON.parse(fs.readFileSync(path.join(root, 'data/episodes.json'), 'utf8'));
+  return { series, aliens, episodes };
 }
 
-function validate({ series, aliens }) {
+function validate({ series, aliens, episodes = [] }) {
   const ids = new Set(series.map((s) => s.id));
   for (const a of aliens) {
     for (const [id, level] of Object.entries(a.presence)) {
@@ -21,6 +22,73 @@ function validate({ series, aliens }) {
     }
     if (!(a.quadrant in QUADRANT_COLOURS)) throw new Error(`${a.name}: unknown quadrant "${a.quadrant}"`);
   }
+  const names = new Set(aliens.map((a) => a.name));
+  for (const e of episodes) {
+    const label = `${e.series} ${e.code} "${e.title}"`;
+    if (!ids.has(e.series)) throw new Error(`${label}: unknown series "${e.series}"`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.aired) || Number.isNaN(Date.parse(e.aired))) throw new Error(`${label}: bad air date "${e.aired}"`);
+    if (!Number.isInteger(e.year)) throw new Error(`${label}: bad in-universe year "${e.year}"`);
+    for (const n of e.aliens) {
+      if (!names.has(n)) throw new Error(`${label}: unknown species "${n}"`);
+      if (!aliens.find((a) => a.name === n).presence[e.series]) throw new Error(`${label}: ${n} has no presence in ${e.series}`);
+    }
+  }
+}
+
+// Episode orderings: by original air date, or by in-universe year (ties broken by air date).
+const ORDERS = {
+  aired: { label: 'by air date', sort: (a, b) => a.aired.localeCompare(b.aired), mark: (e) => e.aired.slice(0, 4) },
+  universe: { label: 'in-universe', sort: (a, b) => a.year - b.year || a.aired.localeCompare(b.aired), mark: (e) => String(e.year) },
+};
+
+function orderEpisodes(episodes, order) {
+  return [...episodes].sort(ORDERS[order].sort);
+}
+
+function renderEpisodeSvg({ aliens, episodes, series }, order) {
+  const eps = orderEpisodes(episodes, order);
+  const count = (a) => eps.filter((e) => e.aliens.includes(a.name)).length;
+  const rows = aliens.map((a) => ({ a, n: count(a) })).filter((r) => r.n)
+    .sort((x, y) => y.n - x.n || x.a.name.localeCompare(y.a.name));
+  const seriesName = Object.fromEntries(series.map((s) => [s.id, s.name]));
+  const cell = 16, row = 24, left = 120, top = 74, right = 60;
+  const width = left + eps.length * cell + right;
+  const height = top + rows.length * row + 20;
+  const out = [];
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" role="img" aria-label="Alien species by Star Trek episode, ordered ${ORDERS[order].label}">`);
+  // Shade each run of consecutive episodes from one series, and label the run and changes of year.
+  let shade = false, lastMark, seriesEnd = -Infinity, markEnd = -Infinity;
+  eps.forEach((e, i) => {
+    const x = left + i * cell;
+    if (i === 0 || eps[i - 1].series !== e.series) {
+      shade = !shade;
+      if (x >= seriesEnd) { out.push(`<text class="col" x="${x + 2}" y="${top - 36}">${esc(e.series)}</text>`); seriesEnd = x + 34; }
+    }
+    if (shade) out.push(`<rect class="band" x="${x}" y="${top - 30}" width="${cell}" height="${height - top + 30}"/>`);
+    const mark = ORDERS[order].mark(e);
+    if (mark !== lastMark && x >= markEnd) {
+      out.push(`<text class="year" x="${x + 2}" y="${top - 52}">${mark}</text>`);
+      lastMark = mark; markEnd = x + 32;
+    }
+    const tip = `${seriesName[e.series]} ${e.code} "${e.title}": aired ${e.aired}, set in ${e.year}. Species: ${e.aliens.join(', ')}`;
+    out.push(`<g class="tap" tabindex="0" data-tip="${esc(tip)}"><title>${esc(tip)}</title><rect class="hit" x="${x}" y="${top - 30}" width="${cell}" height="${30}"/><rect class="tick" x="${x + cell / 2 - 1}" y="${top - 22}" width="2" height="14"/></g>`);
+  });
+  rows.forEach(({ a, n }, r) => {
+    const y = top + r * row + row / 2;
+    const colour = QUADRANT_COLOURS[a.quadrant];
+    const where = eps.filter((e) => e.aliens.includes(a.name)).map((e) => `${e.series} ${e.code}`).join(', ');
+    out.push(`<line class="grid" x1="${left}" x2="${left + eps.length * cell}" y1="${y}" y2="${y}"/>`);
+    out.push(`<g class="tap" tabindex="0" data-tip="${esc(`${a.name} (${n} episodes): ${where}`)}"><rect class="hit" x="0" y="${y - row / 2}" width="${left}" height="${row}"/><text class="row" x="${left - 10}" y="${y}" text-anchor="end" dominant-baseline="middle">${esc(a.name)}</text></g>`);
+    eps.forEach((e, i) => {
+      if (!e.aliens.includes(a.name)) return;
+      const cx = left + i * cell + cell / 2;
+      const tip = `${a.name} in ${e.series} ${e.code} "${e.title}" (aired ${e.aired}, set in ${e.year})`;
+      out.push(`<g class="tap" tabindex="0" data-tip="${esc(tip)}"><title>${esc(tip)}</title><rect class="hit" x="${cx - cell / 2}" y="${y - row / 2}" width="${cell}" height="${row}"/><circle cx="${cx}" cy="${y}" r="5" fill="${colour}" fill-opacity="0.85"/></g>`);
+    });
+    out.push(`<text class="count" x="${left + eps.length * cell + 10}" y="${y}" dominant-baseline="middle">${n}</text>`);
+  });
+  out.push('</svg>');
+  return out.join('\n');
 }
 
 function rank(aliens) {
@@ -81,7 +149,7 @@ function renderPage(data) {
   :root { color-scheme: light dark; --fg: #1f2937; --muted: #6b7280; --band: #f3f4f6; --bg: #fff; }
   @media (prefers-color-scheme: dark) { :root { --fg: #e5e7eb; --muted: #9ca3af; --band: #1f2937; --bg: #111827; } }
   body { margin: 0; padding: 2rem; font: 15px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
-  main { max-width: 720px; margin: auto; }
+  main { max-width: 960px; margin: auto; }
   h1 { margin: 0 0 .25rem; font-size: 1.6rem; }
   p { color: var(--muted); margin: 0 0 1rem; }
   .legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 13px; color: var(--muted); margin-bottom: 1rem; }
@@ -95,6 +163,15 @@ function renderPage(data) {
   svg .hit { fill: transparent; }
   svg .tap { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
   svg .tap.on .hit, svg .tap:focus-visible .hit { fill: var(--muted); fill-opacity: .25; }
+  .views { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+  .views button { font: inherit; font-size: 13px; padding: .35rem .8rem; border-radius: 999px; border: 1px solid var(--muted); background: none; color: var(--fg); cursor: pointer; }
+  .views button[aria-selected="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .note { font-size: 13px; }
+  .scroll { overflow-x: auto; }
+  .scroll svg { width: auto; max-width: none; }
+  svg .year { font-size: 10px; fill: var(--muted); }
+  svg .tick { fill: var(--muted); }
+  svg .grid { stroke: var(--muted); stroke-opacity: .15; }
   #info { position: sticky; bottom: 0; margin: 1rem 0 0; padding: .75rem 1rem; border-radius: 8px; background: var(--band); color: var(--fg); min-height: 1.5em; box-shadow: 0 -2px 8px rgb(0 0 0 / .15); }
   @media (max-width: 600px) { body { padding: 1rem .5rem; } h1 { font-size: 1.3rem; } }
 </style>
@@ -102,20 +179,41 @@ function renderPage(data) {
 <body>
 <main>
 <h1>Aliens across Star Trek</h1>
-<p>Which species appear in which series. Bigger dots mean a bigger role: occasional, recurring, or main cast. Tap or hover a dot, species or series for details.</p>
+<p>Which species appear in which series, or in individual episodes. Tap or hover a dot, species, series or episode for details.</p>
+<div class="views" role="tablist">
+  <button role="tab" data-view="series" aria-selected="true">By series</button>
+  <button role="tab" data-view="aired" aria-selected="false">Episodes by air date</button>
+  <button role="tab" data-view="universe" aria-selected="false">Episodes in-universe</button>
+</div>
 <div class="legend">${legend}</div>
+<section class="view" data-view="series">
+<p class="note">Bigger dots mean a bigger role: occasional, recurring, or main cast.</p>
 ${renderSvg(data)}
-<div id="info" aria-live="polite">Tap a dot, species name or series for details.</div>
+</section>
+<section class="view" data-view="aired" hidden>
+<p class="note">A sample of ${data.episodes.length} notable episodes, in the order they first aired. Year labels mark the air year; shaded columns group each series.</p>
+<div class="scroll">${renderEpisodeSvg(data, 'aired')}</div>
+</section>
+<section class="view" data-view="universe" hidden>
+<p class="note">The same episodes in in-universe chronological order, from Enterprise (2151) to Discovery's 32nd century. Year labels mark the in-universe year.</p>
+<div class="scroll">${renderEpisodeSvg(data, 'universe')}</div>
+</section>
+<div id="info" aria-live="polite">Tap a dot, species name, series or episode for details.</div>
 </main>
 <script>
   const info = document.getElementById('info');
   let on;
+  document.querySelector('.views').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('.views button').forEach((x) => x.setAttribute('aria-selected', x === b));
+    document.querySelectorAll('.view').forEach((v) => { v.hidden = v.dataset.view !== b.dataset.view; });
+  });
   const show = (g) => { if (on) on.classList.remove('on'); on = g; if (!g) return; g.classList.add('on'); info.textContent = g.dataset.tip; };
-  document.querySelector('svg').addEventListener('click', (e) => show(e.target.closest('.tap')));
-  document.querySelector('svg').addEventListener('focusin', (e) => show(e.target.closest('.tap')));
-  if (matchMedia('(hover: hover)').matches) {
-    document.querySelector('svg').addEventListener('mouseover', (e) => { const g = e.target.closest('.tap'); if (g) show(g); });
-  }
+  document.querySelectorAll('svg').forEach((svg) => {
+    svg.addEventListener('click', (e) => show(e.target.closest('.tap')));
+    svg.addEventListener('focusin', (e) => show(e.target.closest('.tap')));
+    if (matchMedia('(hover: hover)').matches) svg.addEventListener('mouseover', (e) => { const g = e.target.closest('.tap'); if (g) show(g); });
+  });
 </script>
 </body>
 </html>
@@ -132,4 +230,4 @@ function build(outDir = path.join(ROOT, 'dist')) {
 
 if (require.main === module) console.log(`Wrote ${path.relative(ROOT, build())}`);
 
-module.exports = { loadData, validate, rank, renderSvg, renderPage, build };
+module.exports = { loadData, validate, rank, orderEpisodes, renderSvg, renderEpisodeSvg, renderPage, build };
