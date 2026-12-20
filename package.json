@@ -1,0 +1,28 @@
+{
+  "name": "star-trek-aliens",
+  "version": "1.0.0",
+  "description": "Generates a visualisation of the alien species that appear across the Star Trek series",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"No tests yet\"",
+    "prepare": "husky"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tristanHessell/star-trek-aliens.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/tristanHessell/star-trek-aliens/issues"
+  },
+  "homepage": "https://github.com/tristanHessell/star-trek-aliens#readme",
+  "private": "true",
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "husky": "^9.1.7"
+  }
+}
