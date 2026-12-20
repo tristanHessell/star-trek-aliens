@@ -2,11 +2,9 @@
 
 Concerns found while generating `data/episodes.json` with `npm run fetch` (940 episodes, December 2026). Each item says how it shows up and what would fix it. Ordered by impact.
 
-## 1. Memory Alpha attribution is missing from the page (licence)
+## 1. Memory Alpha attribution: resolved
 
-Memory Alpha content is licensed CC BY-NC. The episode data is derived from it, but the published page (`dist/index.html`) never credits Memory Alpha or names the licence. The credit is only in the `_note` field of `data/episodes.json`.
-
-**Fix:** add a footer to `renderPage` in `scripts/build.js` that credits Memory Alpha with a link and names CC BY-NC. Keep the site non-commercial.
+The page footer now credits Memory Alpha with a link, names the CC BY-NC 4.0 licence, and states that the site is a non-commercial fan project. Keep the site non-commercial.
 
 ## 2. "Appears in" really means "linked from the episode page"
 
@@ -55,13 +53,10 @@ Some of these are probably real appearances, for example Prodigy season 2's Ando
 
 ## 4. In-universe years: estimates and approximations
 
-- **29 episodes have no year on their page.** They use their series' first year, so they are placed too early, and the details panel marks them "estimated". The worst cases:
-  - Lower Decks season 4–5 episodes placed in 2380 (they are set around 2381–2382).
-  - Prodigy season 2 placed in 2383 (it is set around 2384–2385).
-  - *Living Witness* (VOY) placed in 2371. Most of it is set centuries later.
-  - *Storm Front*, Parts I and II (ENT) placed in 2151. They are set in 1944.
-
-  **Fix:** add a per-episode override file (for example `data/episode-overrides.json`, keyed by series and code) that the fetcher applies after parsing.
+- **Missing years: mostly resolved.**
+  - Two parser bugs are fixed. Pre-2000 linked years such as *Assignment: Earth* (1968) and *Storm Front* (1944) are now read. Stardates in the infobox `date` field are now read too: *In the Cradle of Vexilon* is 2381 and *Ouroboros, Part II* is 2385.
+  - `data/episode-overrides.json` sets *Living Witness* to about 3074, based on the episode's "700 years" later.
+  - 22 episodes still have no date on their page. They take the year of the nearest dated episode in the same season and stay marked "estimated": Lower Decks seasons 4–5, Prodigy season 2, three Strange New Worlds episodes and two Discovery season 4 episodes. These are probably right to within a year. Pin any that are wrong in `data/episode-overrides.json`.
 - **Episodes that span several years** get the first linked year on the page. For example, *All Good Things...* spans 2364, 2370 and 2395, and *Endgame* spans 2378 and 2404.
 - **TNG-era stardate fallback**: `2323 + floor(stardate / 1000)` is an approximation and can be off by a year.
 - **Time-travel episodes** are placed in the year they're mostly set, so Picard season 2 (2024) sorts before Enterprise. This is intended, but it reads oddly next to the series view.

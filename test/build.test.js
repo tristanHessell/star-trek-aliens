@@ -38,3 +38,9 @@ test('page has all three views', () => {
   const html = renderPage(loadData());
   for (const v of ['series', 'aired', 'universe']) assert.ok(html.includes(`<section class="view" data-view="${v}"`), v);
 });
+
+test('page credits Memory Alpha and its licence', () => {
+  const html = renderPage(loadData());
+  assert.ok(html.includes('https://memory-alpha.fandom.com/'));
+  assert.ok(html.includes('creativecommons.org/licenses/by-nc/4.0/'));
+});

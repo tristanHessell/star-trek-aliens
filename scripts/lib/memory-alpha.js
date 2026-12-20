@@ -55,15 +55,16 @@ function parseAirDate(raw) {
   return `${m[3]}-${String(mi + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-// In-universe year: from the infobox date, else from a five-digit (TNG-era) stardate, else null.
+// In-universe year: a linked year in the infobox date ("1709.2 ([[2266]])", "[[1944]]"), else a plain year,
+// else a five-digit (TNG-era onwards) stardate in the date or stardate field, else null.
 function parseYear(fields) {
   const raw = fields.date || fields.year || '';
-  // Prefer a linked year ("1709.2 ([[2266]])"), since four-digit TOS stardates look like years.
-  const linked = raw.match(/\[\[(2[0-9]\d\d|3[0-2]\d\d)(?:\|[^\]]*)?\]\]/);
+  // Linked years first, since four-digit TOS stardates look like years.
+  const linked = raw.match(/\[\[([1-3]\d{3})(?:\|[^\]]*)?\]\]/);
   if (linked) return Number(linked[1]);
-  const y = plain(raw).replace(/\d+\.\d+/g, '').match(/\b(2[0-9]\d\d|3[0-2]\d\d)\b/);
+  const y = plain(raw).replace(/\d+\.\d+/g, '').match(/\b([1-3]\d{3})\b/);
   if (y) return Number(y[1]);
-  const sd = plain(fields.stardate || '').match(/\b(4\d{4}|5\d{4})(?:\.\d+)?\b/);
+  const sd = plain(`${raw} ${fields.stardate || ''}`).match(/\b([4-6]\d{4})(?:\.\d+)?\b/);
   if (sd) return 2323 + Math.floor(Number(sd[1]) / 1000);
   return null;
 }
