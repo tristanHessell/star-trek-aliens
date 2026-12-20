@@ -1,0 +1,33 @@
+{
+  "_note": "Presence per series: 3 = main-cast species or central to the show, 2 = recurring, 1 = occasional appearance. Hand-curated; corrections welcome.",
+  "aliens": [
+    {"name": "Vulcan",     "quadrant": "Alpha", "presence": {"TOS":3,"TAS":3,"TNG":2,"DS9":1,"VOY":3,"ENT":3,"DIS":3,"PIC":1,"LD":3,"PRO":1,"SNW":3}},
+    {"name": "Klingon",    "quadrant": "Beta",  "presence": {"TOS":2,"TAS":1,"TNG":3,"DS9":3,"VOY":3,"ENT":2,"DIS":3,"PIC":1,"LD":2,"PRO":1,"SNW":1}},
+    {"name": "Romulan",    "quadrant": "Beta",  "presence": {"TOS":1,"TAS":1,"TNG":2,"DS9":2,"VOY":1,"ENT":2,"DIS":1,"PIC":3,"LD":2,"PRO":1,"SNW":1}},
+    {"name": "Andorian",   "quadrant": "Alpha", "presence": {"TOS":1,"TAS":1,"TNG":1,"DS9":1,"ENT":2,"DIS":1,"PIC":1,"LD":3,"SNW":2}},
+    {"name": "Tellarite",  "quadrant": "Alpha", "presence": {"TOS":1,"TAS":1,"ENT":2,"DIS":1,"LD":1,"PRO":1,"SNW":1}},
+    {"name": "Orion",      "quadrant": "Alpha", "presence": {"TOS":1,"TAS":1,"ENT":1,"DIS":1,"LD":3,"PRO":1,"SNW":1}},
+    {"name": "Gorn",       "quadrant": "Alpha", "presence": {"TOS":1,"ENT":1,"LD":1,"SNW":2}},
+    {"name": "Tribble",    "quadrant": "Alpha", "presence": {"TOS":1,"TAS":1,"DS9":1,"ENT":1,"DIS":1,"PIC":1,"LD":1,"PRO":1}},
+    {"name": "Betazoid",   "quadrant": "Alpha", "presence": {"TNG":3,"DS9":1,"VOY":1,"PIC":1,"LD":2}},
+    {"name": "Ferengi",    "quadrant": "Alpha", "presence": {"TNG":2,"DS9":3,"VOY":1,"ENT":1,"LD":2,"PRO":1}},
+    {"name": "Cardassian", "quadrant": "Alpha", "presence": {"TNG":2,"DS9":3,"VOY":1,"LD":2,"PRO":1}},
+    {"name": "Bajoran",    "quadrant": "Alpha", "presence": {"TNG":2,"DS9":3,"VOY":1,"PIC":1,"LD":2}},
+    {"name": "Borg",       "quadrant": "Delta", "presence": {"TNG":2,"DS9":1,"VOY":3,"ENT":1,"PIC":3,"LD":1,"PRO":1}},
+    {"name": "Q",          "quadrant": "—",     "presence": {"TNG":2,"DS9":1,"VOY":2,"PIC":2,"LD":1}},
+    {"name": "Trill",      "quadrant": "Alpha", "presence": {"TNG":1,"DS9":3,"VOY":1,"DIS":2,"PIC":1,"LD":1}},
+    {"name": "Changeling", "quadrant": "Gamma", "presence": {"DS9":3,"VOY":1,"PIC":2,"LD":1}},
+    {"name": "Jem'Hadar",  "quadrant": "Gamma", "presence": {"DS9":2,"LD":1,"PRO":2}},
+    {"name": "Talaxian",   "quadrant": "Delta", "presence": {"VOY":3,"LD":1}},
+    {"name": "Ocampa",     "quadrant": "Delta", "presence": {"VOY":3}},
+    {"name": "Kazon",      "quadrant": "Delta", "presence": {"VOY":2}},
+    {"name": "Hirogen",    "quadrant": "Delta", "presence": {"VOY":2,"LD":1}},
+    {"name": "Denobulan",  "quadrant": "Alpha", "presence": {"ENT":3}},
+    {"name": "Xindi",      "quadrant": "Alpha", "presence": {"ENT":2}},
+    {"name": "Kelpien",    "quadrant": "Beta",  "presence": {"DIS":3,"LD":1}},
+    {"name": "Caitian",    "quadrant": "Alpha", "presence": {"TAS":3,"LD":3}},
+    {"name": "Aenar",      "quadrant": "Alpha", "presence": {"ENT":1,"SNW":3}},
+    {"name": "Medusan",    "quadrant": "Alpha", "presence": {"TOS":1,"PRO":3}},
+    {"name": "Illyrian",   "quadrant": "Alpha", "presence": {"ENT":1,"SNW":3}}
+  ]
+}

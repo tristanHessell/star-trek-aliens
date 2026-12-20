@@ -2,10 +2,11 @@
   "name": "star-trek-aliens",
   "version": "1.0.0",
   "description": "Generates a visualisation of the alien species that appear across the Star Trek series",
-  "main": "index.js",
+  "main": "scripts/build.js",
   "scripts": {
-    "test": "echo \"No tests yet\"",
-    "prepare": "husky"
+    "test": "node --test",
+    "prepare": "husky",
+    "build": "node scripts/build.js"
   },
   "repository": {
     "type": "git",
