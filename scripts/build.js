@@ -51,7 +51,9 @@ function renderEpisodeSvg({ aliens, episodes, series }, order) {
   const rows = aliens.map((a) => ({ a, n: count(a) })).filter((r) => r.n)
     .sort((x, y) => y.n - x.n || x.a.name.localeCompare(y.a.name));
   const seriesName = Object.fromEntries(series.map((s) => [s.id, s.name]));
-  const cell = 16, row = 24, left = 120, top = 74, right = 60;
+  // Dense layout when there are many episodes (the full fetched list is ~900).
+  const dense = eps.length > 150;
+  const cell = dense ? 5 : 16, row = 24, left = 120, top = 74, right = 60, dot = dense ? 2.4 : 5;
   const width = left + eps.length * cell + right;
   const height = top + rows.length * row + 20;
   const out = [];
@@ -70,8 +72,8 @@ function renderEpisodeSvg({ aliens, episodes, series }, order) {
       out.push(`<text class="year" x="${x + 2}" y="${top - 52}">${mark}</text>`);
       lastMark = mark; markEnd = x + 32;
     }
-    const tip = `${seriesName[e.series]} ${e.code} "${e.title}": aired ${e.aired}, set in ${e.year}. Species: ${e.aliens.join(', ')}`;
-    out.push(`<g class="tap" tabindex="0" data-tip="${esc(tip)}"><title>${esc(tip)}</title><rect class="hit" x="${x}" y="${top - 30}" width="${cell}" height="${30}"/><rect class="tick" x="${x + cell / 2 - 1}" y="${top - 22}" width="2" height="14"/></g>`);
+    const tip = `${seriesName[e.series]} ${e.code} "${e.title}": aired ${e.aired}, set in ${e.year}${e.yearEstimated ? ' (estimated)' : ''}. Species: ${e.aliens.join(', ')}`;
+    out.push(`<g class="tap" tabindex="0" data-tip="${esc(tip)}"><title>${esc(tip)}</title><rect class="hit" x="${x}" y="${top - 30}" width="${cell}" height="${30}"/><rect class="tick" x="${x + cell / 2 - (dense ? 0.5 : 1)}" y="${top - 22}" width="${dense ? 1 : 2}" height="14"/></g>`);
   });
   rows.forEach(({ a, n }, r) => {
     const y = top + r * row + row / 2;
@@ -82,8 +84,8 @@ function renderEpisodeSvg({ aliens, episodes, series }, order) {
     eps.forEach((e, i) => {
       if (!e.aliens.includes(a.name)) return;
       const cx = left + i * cell + cell / 2;
-      const tip = `${a.name} in ${e.series} ${e.code} "${e.title}" (aired ${e.aired}, set in ${e.year})`;
-      out.push(`<g class="tap" tabindex="0" data-tip="${esc(tip)}"><title>${esc(tip)}</title><rect class="hit" x="${cx - cell / 2}" y="${y - row / 2}" width="${cell}" height="${row}"/><circle cx="${cx}" cy="${y}" r="5" fill="${colour}" fill-opacity="0.85"/></g>`);
+      const tip = `${a.name} in ${e.series} ${e.code} "${e.title}" (aired ${e.aired}, set in ${e.year}${e.yearEstimated ? ' (estimated)' : ''})`;
+      out.push(`<g class="tap" tabindex="0" data-tip="${esc(tip)}"><title>${esc(tip)}</title><rect class="hit" x="${cx - cell / 2}" y="${y - row / 2}" width="${cell}" height="${row}"/><circle cx="${cx}" cy="${y}" r="${dot}" fill="${colour}" fill-opacity="0.85"/></g>`);
     });
     out.push(`<text class="count" x="${left + eps.length * cell + 10}" y="${y}" dominant-baseline="middle">${n}</text>`);
   });
@@ -191,11 +193,11 @@ function renderPage(data) {
 ${renderSvg(data)}
 </section>
 <section class="view" data-view="aired" hidden>
-<p class="note">A sample of ${data.episodes.length} notable episodes, in the order they first aired. Year labels mark the air year; shaded columns group each series.</p>
+<p class="note">${data.episodes.length} episodes, in the order they first aired. Year labels mark the air year; shaded columns group each series.</p>
 <div class="scroll">${renderEpisodeSvg(data, 'aired')}</div>
 </section>
 <section class="view" data-view="universe" hidden>
-<p class="note">The same episodes in in-universe chronological order, from Enterprise (2151) to Discovery's 32nd century. Year labels mark the in-universe year.</p>
+<p class="note">The same episodes in in-universe chronological order, from Enterprise (2151) to Discovery's 32nd century; episodes set in the same year keep air-date order. Year labels mark the in-universe year.</p>
 <div class="scroll">${renderEpisodeSvg(data, 'universe')}</div>
 </section>
 <div id="info" aria-live="polite">Tap a dot, species name, series or episode for details.</div>

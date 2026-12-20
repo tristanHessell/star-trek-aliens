@@ -10,7 +10,10 @@ Live: https://tristanhessell.github.io/star-trek-aliens/
 npm ci
 npm run build   # writes dist/index.html
 npm test
+npm run fetch   # refresh data/episodes.json with every episode from Memory Alpha
 ```
+
+`npm run fetch` reads each series' episode category on Memory Alpha, then every episode page's infobox (air date, in-universe date or stardate) and its species links. Pages are cached in `.cache/` (`--offline` re-parses them without the network; `--series TOS,TNG` refreshes only some series). Species linked from an episode but not listed for that series in `aliens.json` are dropped and reported as warnings.
 
 ## Data
 
