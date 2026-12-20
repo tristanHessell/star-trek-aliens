@@ -22,4 +22,6 @@ npm run fetch   # refresh data/episodes.json with every episode from Memory Alph
 - `data/characters.json`: recurring characters and their species, used by the fetcher.
 - `data/aliens.json`: each species, its quadrant, and its presence per series (`1` occasional, `2` recurring, `3` main cast / central).
 
-The data is hand-curated and approximate; PRs with corrections are welcome. Edit the JSON and rebuild; the build fails on unknown series ids or levels, and on episodes that name an unknown species or one not listed for that series.
+Known data problems and open questions are listed in [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md).
+
+The series data is hand-curated and approximate; PRs with corrections are welcome. Edit the JSON and rebuild; the build fails on unknown series ids or levels, and on episodes that name an unknown species or one not listed for that series.
