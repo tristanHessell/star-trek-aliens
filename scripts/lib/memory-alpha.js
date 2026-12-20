@@ -79,25 +79,40 @@ function linkTargets(wikitext) {
   return out;
 }
 
-// Text under the "Summary" and "Links and references" headings: where a page links the species and characters
-// seen or named in the episode, and its cast list (quotes and background notes are left out).
+// Split a page into where it shows what is on screen and where it lists what is only named. "seen" is the Summary
+// and the "Links and references" cast lists (starring, guests, background characters); "named" is its References
+// section (and subsections such as "LCARS references"). Quotes, background notes and external links are left out.
 function storySections(wikitext) {
   const heads = [...wikitext.matchAll(/^(=+)\s*(.+?)\s*\1\s*$/gm)].map((m) => ({ level: m[1].length, name: m[2].toLowerCase(), at: m.index, body: m.index + m[0].length }));
-  const chunks = [];
+  const until = (i, pred) => { const n = heads.slice(i + 1).find(pred); return n ? n.at : undefined; };
+  const seen = [], named = [];
   heads.forEach((h, i) => {
-    if (!['summary', 'links and references', 'references'].includes(h.name)) return;
-    const end = heads.slice(i + 1).find((n) => n.level <= h.level);
-    chunks.push(wikitext.slice(h.body, end ? end.at : undefined));
+    if (h.name === 'summary') seen.push(wikitext.slice(h.body, until(i, (n) => n.level <= h.level)));
+    else if (h.name === 'links and references') {
+      // Cast lists: from the heading up to its References or External links subsection.
+      seen.push(wikitext.slice(h.body, until(i, (n) => n.level <= h.level || /references$|external links/.test(n.name))));
+    } else if (h.name === 'references' || (h.name.endsWith(' references') && h.level > 2)) {
+      named.push(wikitext.slice(h.body, until(i, (n) => n.level <= h.level)));
+    }
   });
-  return chunks.join('\n');
+  return { seen: seen.join('\n'), named: named.join('\n') };
 }
 
-// Species (by aliens.json name) linked from the episode's summary and references (the whole page if it has
-// neither), directly or through a linked character from `characters` (page title -> species).
-function speciesIn(wikitext, names, characters = {}) {
-  const targets = linkTargets(storySections(wikitext) || wikitext);
+// Species (by aliens.json name) on a set of link targets: the species page itself ("Klingon", "Klingons",
+// "Klingon (species)"), its page of unnamed members ("Unnamed Klingons"), or a character or subspecies page
+// listed in `characters` (page title -> species).
+function speciesLinked(targets, names, characters = {}) {
   const via = new Set(Object.entries(characters).filter(([c]) => targets.has(c)).map(([, sp]) => sp));
-  return names.filter((n) => via.has(n) || [n, `${n}s`, `${n} (species)`, `${n}s (species)`].some((v) => targets.has(v)));
+  return names.filter((n) => via.has(n) || [n, `${n}s`, `${n} (species)`, `${n}s (species)`, `Unnamed ${n}s`].some((v) => targets.has(v)));
+}
+
+// Species seen in the episode (linked from its summary or cast lists) and species only mentioned (linked only
+// from its References). A page with none of those sections counts every link as seen.
+function speciesIn(wikitext, names, characters = {}) {
+  const { seen, named } = storySections(wikitext);
+  const aliens = speciesLinked(linkTargets(seen || named ? seen : wikitext), names, characters);
+  const mentioned = speciesLinked(linkTargets(named), names, characters).filter((n) => !aliens.includes(n));
+  return { aliens, mentioned };
 }
 
 // Parse a Lua data module of the form `return { ["Key"] = value, … }` or `return { TOS = { "a", "b" }, … }`.
@@ -131,7 +146,7 @@ function episodeIndex({ CP, N, Y, M, D }) {
 
 // The in-universe year and species of one episode page.
 function parseEpisodePage(wikitext, names, characters) {
-  return { year: parseYear(sidebarFields(wikitext)), aliens: speciesIn(wikitext, names, characters) };
+  return { year: parseYear(sidebarFields(wikitext)), ...speciesIn(wikitext, names, characters) };
 }
 
-module.exports = { plain, sidebarFields, parseAirDate, parseYear, linkTargets, storySections, speciesIn, parseLuaTable, episodeIndex, parseEpisodePage };
+module.exports = { plain, sidebarFields, parseAirDate, parseYear, linkTargets, storySections, speciesLinked, speciesIn, parseLuaTable, episodeIndex, parseEpisodePage };

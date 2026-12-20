@@ -50,16 +50,29 @@ test('works out the in-universe year from the date or the stardate', () => {
   assert.strictEqual(parseYear({ stardate: 'Unknown' }), null);
 });
 
-test('takes species from the summary and references, not background notes', () => {
-  assert.deepStrictEqual(speciesIn(PAGE, NAMES), ['Romulan', 'Gorn']);
+test('splits species seen in the summary or cast from species only named in References', () => {
+  assert.deepStrictEqual(speciesIn(PAGE, NAMES), { aliens: ['Romulan'], mentioned: ['Gorn'] });
 });
 
 test('counts species through linked characters', () => {
-  assert.deepStrictEqual(speciesIn(PAGE, NAMES, { Spock: 'Vulcan' }), ['Vulcan', 'Romulan', 'Gorn']);
+  assert.deepStrictEqual(speciesIn(PAGE, NAMES, { Spock: 'Vulcan' }), { aliens: ['Vulcan', 'Romulan'], mentioned: ['Gorn'] });
 });
 
-test('falls back to page links without a Species section', () => {
-  assert.deepStrictEqual(speciesIn('A [[Ferengi]] and some [[Klingons]].', NAMES), ['Klingon', 'Ferengi']);
+test('counts unnamed background characters as seen, and LCARS references as named', () => {
+  const page = `== Links and references ==
+=== Background characters ===
+* [[Unnamed Ferengis|Ferengi waiter]]
+=== References ===
+[[Klingon]]
+==== LCARS references ====
+[[Gorn]]
+=== External links ===
+[[Vulcan]]`;
+  assert.deepStrictEqual(speciesIn(page, NAMES), { aliens: ['Ferengi'], mentioned: ['Klingon', 'Gorn'] });
+});
+
+test('falls back to page links without a Summary or References section', () => {
+  assert.deepStrictEqual(speciesIn('A [[Ferengi]] and some [[Klingons]].', NAMES), { aliens: ['Klingon', 'Ferengi'], mentioned: [] });
 });
 
 test('reads Lua data modules', () => {
@@ -70,5 +83,5 @@ test('reads Lua data modules', () => {
 test('builds the episode index and page records', () => {
   const index = episodeIndex({ CP: { TOS: ['Arena', 'Unaired'] }, N: { Arena: '1x19' }, Y: { Arena: 1967 }, M: { Arena: 1 }, D: { Arena: 19 } });
   assert.deepStrictEqual(index, [{ series: 'TOS', title: 'Arena', code: '1x19', aired: '1967-01-19' }]);
-  assert.deepStrictEqual(parseEpisodePage(PAGE, NAMES, { Spock: 'Vulcan' }), { year: 2266, aliens: ['Vulcan', 'Romulan', 'Gorn'] });
+  assert.deepStrictEqual(parseEpisodePage(PAGE, NAMES, { Spock: 'Vulcan' }), { year: 2266, aliens: ['Vulcan', 'Romulan'], mentioned: ['Gorn'] });
 });
