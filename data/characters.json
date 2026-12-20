@@ -1,0 +1,20 @@
+{
+  "_note": "Recurring characters (Memory Alpha page titles) and their species. An episode that links one of them counts that species as appearing. Used by scripts/fetch-episodes.js.",
+  "characters": {
+    "Spock": "Vulcan", "Sarek": "Vulcan", "T'Pol": "Vulcan", "Tuvok": "Vulcan", "Soval": "Vulcan",
+    "Worf": "Klingon", "B'Elanna Torres": "Klingon", "Alexander Rozhenko": "Klingon", "Martok": "Klingon", "Gowron": "Klingon", "Kor": "Klingon", "L'Rell": "Klingon", "Voq": "Klingon",
+    "Elnor": "Romulan", "Laris": "Romulan", "Tomalak": "Romulan",
+    "Shran": "Andorian", "Jankom Pog": "Tellarite", "D'Vana Tendi": "Orion",
+    "Deanna Troi": "Betazoid", "Lwaxana Troi": "Betazoid",
+    "Quark": "Ferengi", "Rom": "Ferengi", "Nog": "Ferengi", "Ishka": "Ferengi", "Grand Nagus Zek": "Ferengi", "Zek": "Ferengi",
+    "Elim Garak": "Cardassian", "Skrain Dukat": "Cardassian", "Dukat": "Cardassian", "Damar": "Cardassian",
+    "Kira Nerys": "Bajoran", "Ro Laren": "Bajoran", "Winn Adami": "Bajoran", "Leeta": "Bajoran", "Shaxs": "Bajoran",
+    "Borg Queen": "Borg", "Hugh": "Borg",
+    "Q": "Q",
+    "Jadzia Dax": "Trill", "Ezri Dax": "Trill", "Adira Tal": "Trill",
+    "Odo": "Changeling", "Female Changeling": "Changeling", "Laas": "Changeling",
+    "Neelix": "Talaxian", "Kes": "Ocampa", "Phlox": "Denobulan",
+    "Saru": "Kelpien", "M'Ress": "Caitian", "T'Ana": "Caitian",
+    "Hemmer": "Aenar", "Zero": "Medusan", "Una Chin-Riley": "Illyrian"
+  }
+}

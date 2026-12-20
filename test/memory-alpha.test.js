@@ -1,0 +1,71 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { sidebarFields, parseAirDate, parseYear, speciesIn, parseLuaTable, episodeIndex, parseEpisodePage } = require('../scripts/lib/memory-alpha');
+
+const PAGE = `{{realworld}}
+{{sidebar episode
+| image = Balance.jpg
+| series = [[Star Trek: The Original Series|TOS]]
+| season = 1
+| episode = 14
+| production = 6149-09
+| airdate = [[15 December]] [[1966]]
+| teleplay = [[Paul Schneider]]
+| stardate = 1709.1
+| date = 1709.2 ([[2266]])
+}}
+== Summary ==
+Kirk duels a [[Romulan]] commander while [[Spock]] watches.
+== Background information ==
+Compare the [[Klingon]]s.
+== Links and references ==
+=== Starring ===
+[[Leonard Nimoy]] as [[Spock]]
+=== References ===
+[[Romulan]]s; [[human]]; [[Gorn|lizards]]`;
+
+const NAMES = ['Vulcan', 'Romulan', 'Klingon', 'Gorn', 'Ferengi'];
+
+test('reads the episode infobox', () => {
+  const f = sidebarFields(PAGE);
+  assert.strictEqual(f.season, '1');
+  assert.strictEqual(f.episode, '14');
+  assert.strictEqual(f.date, '1709.2 ([[2266]])');
+});
+
+test('parses air dates in several formats', () => {
+  assert.strictEqual(parseAirDate('[[15 December]] [[1966]]'), '1966-12-15');
+  assert.strictEqual(parseAirDate('September 28, 1987'), '1987-09-28');
+  assert.strictEqual(parseAirDate('2017-09-24'), '2017-09-24');
+  assert.strictEqual(parseAirDate('TBA'), null);
+});
+
+test('works out the in-universe year from the date or the stardate', () => {
+  assert.strictEqual(parseYear({ date: '2124.5 ([[2267]])' }), 2267);
+  assert.strictEqual(parseYear({ date: '[[2266]]' }), 2266);
+  assert.strictEqual(parseYear({ stardate: '41153.7' }), 2364);
+  assert.strictEqual(parseYear({ stardate: 'Unknown' }), null);
+});
+
+test('takes species from the summary and references, not background notes', () => {
+  assert.deepStrictEqual(speciesIn(PAGE, NAMES), ['Romulan', 'Gorn']);
+});
+
+test('counts species through linked characters', () => {
+  assert.deepStrictEqual(speciesIn(PAGE, NAMES, { Spock: 'Vulcan' }), ['Vulcan', 'Romulan', 'Gorn']);
+});
+
+test('falls back to page links without a Species section', () => {
+  assert.deepStrictEqual(speciesIn('A [[Ferengi]] and some [[Klingons]].', NAMES), ['Klingon', 'Ferengi']);
+});
+
+test('reads Lua data modules', () => {
+  assert.deepStrictEqual(parseLuaTable('return {\n\t["Mudd\'s Women"] = 1966,\n\t["The Cage"] = "0x01",\n}'), { "Mudd's Women": 1966, 'The Cage': '0x01' });
+  assert.deepStrictEqual(parseLuaTable('return {\n\tTOS = {\n\t\t"The Cage",\n\t\t"Arena",\n\t},\n}'), { TOS: ['The Cage', 'Arena'] });
+});
+
+test('builds the episode index and page records', () => {
+  const index = episodeIndex({ CP: { TOS: ['Arena', 'Unaired'] }, N: { Arena: '1x19' }, Y: { Arena: 1967 }, M: { Arena: 1 }, D: { Arena: 19 } });
+  assert.deepStrictEqual(index, [{ series: 'TOS', title: 'Arena', code: '1x19', aired: '1967-01-19' }]);
+  assert.deepStrictEqual(parseEpisodePage(PAGE, NAMES, { Spock: 'Vulcan' }), { year: 2266, aliens: ['Vulcan', 'Romulan', 'Gorn'] });
+});

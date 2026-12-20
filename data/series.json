@@ -1,13 +1,13 @@
 [
-  {"id": "TOS", "name": "The Original Series", "start": 1966, "end": 1969},
-  {"id": "TAS", "name": "The Animated Series", "start": 1973, "end": 1974},
-  {"id": "TNG", "name": "The Next Generation", "start": 1987, "end": 1994},
-  {"id": "DS9", "name": "Deep Space Nine", "start": 1993, "end": 1999},
-  {"id": "VOY", "name": "Voyager", "start": 1995, "end": 2001},
-  {"id": "ENT", "name": "Enterprise", "start": 2001, "end": 2005},
-  {"id": "DIS", "name": "Discovery", "start": 2017, "end": 2024},
-  {"id": "PIC", "name": "Picard", "start": 2020, "end": 2023},
-  {"id": "LD", "name": "Lower Decks", "start": 2020, "end": 2024},
-  {"id": "PRO", "name": "Prodigy", "start": 2021, "end": 2024},
-  {"id": "SNW", "name": "Strange New Worlds", "start": 2022, "end": null}
+  {"id": "TOS", "name": "The Original Series", "start": 1966, "end": 1969, "inUniverse": [2266]},
+  {"id": "TAS", "name": "The Animated Series", "start": 1973, "end": 1974, "inUniverse": [2269]},
+  {"id": "TNG", "name": "The Next Generation", "start": 1987, "end": 1994, "inUniverse": [2364]},
+  {"id": "DS9", "name": "Deep Space Nine", "start": 1993, "end": 1999, "inUniverse": [2369]},
+  {"id": "VOY", "name": "Voyager", "start": 1995, "end": 2001, "inUniverse": [2371]},
+  {"id": "ENT", "name": "Enterprise", "start": 2001, "end": 2005, "inUniverse": [2151]},
+  {"id": "DIS", "name": "Discovery", "start": 2017, "end": 2024, "inUniverse": [2256]},
+  {"id": "PIC", "name": "Picard", "start": 2020, "end": 2023, "inUniverse": [2399]},
+  {"id": "LD", "name": "Lower Decks", "start": 2020, "end": 2024, "inUniverse": [2380]},
+  {"id": "PRO", "name": "Prodigy", "start": 2021, "end": 2024, "inUniverse": [2383]},
+  {"id": "SNW", "name": "Strange New Worlds", "start": 2022, "end": null, "inUniverse": [2259]}
 ]
