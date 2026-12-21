@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { sidebarFields, parseAirDate, parseYear, speciesIn, parseLuaTable, episodeIndex, parseEpisodePage } = require('../scripts/lib/memory-alpha');
+const { sidebarFields, parseAirDate, parseYear, speciesIn, parseLuaTable, episodeIndex, parseEpisodePage, castCharacters, characterSpecies } = require('../scripts/lib/memory-alpha');
 
 const PAGE = `{{realworld}}
 {{sidebar episode
@@ -84,4 +84,36 @@ test('builds the episode index and page records', () => {
   const index = episodeIndex({ CP: { TOS: ['Arena', 'Unaired'] }, N: { Arena: '1x19' }, Y: { Arena: 1967 }, M: { Arena: 1 }, D: { Arena: 19 } });
   assert.deepStrictEqual(index, [{ series: 'TOS', title: 'Arena', code: '1x19', aired: '1967-01-19' }]);
   assert.deepStrictEqual(parseEpisodePage(PAGE, NAMES, { Spock: 'Vulcan' }), { year: 2266, aliens: ['Vulcan', 'Romulan'], mentioned: ['Gorn'] });
+});
+
+test('lists the characters in cast lists, not the actors', () => {
+  const page = `== Summary ==
+[[Odo]] talks.
+== Links and references ==
+=== Starring ===
+* [[Rene Auberjonois]] as [[Odo]]
+* [[Dee Bradley Baker]] as
+** [[Murf]]
+=== Background characters ===
+* [[Unnamed Ferengis|Ferengi waiter]]
+=== References ===
+[[Klingon]]`;
+  assert.deepStrictEqual(castCharacters(page), ['Odo', 'Murf', 'Unnamed Ferengis']);
+});
+
+test("reads a character's species from their page, ignoring qualifiers in brackets", () => {
+  const sidebar = (species) => `{{sidebar individual\n| species = ${species}\n}}`;
+  const names = ['Vulcan', 'Borg', 'Gorn', 'Bajoran', 'Cardassian', 'Xindi'];
+  assert.deepStrictEqual(characterSpecies('Spock', sidebar('[[Vulcan]]/[[Human]] [[hybrid]]'), names), ['Vulcan']);
+  assert.deepStrictEqual(characterSpecies('Tora Ziyal', sidebar('[[Cardassian]]-[[Bajoran]] hybrid'), names), ['Bajoran', 'Cardassian']);
+  assert.deepStrictEqual(characterSpecies('Jean-Luc Picard', sidebar('[[Human]] {{small|(with residual [[Borg]] DNA)}}'), names), []);
+  assert.deepStrictEqual(characterSpecies('Marie Batel', sidebar('[[Human]] (later [[hybrid]]ized with [[Gorn]])'), names), []);
+  assert.deepStrictEqual(characterSpecies('Guarg', sidebar('[[Xindi-Reptilian]]'), names, { 'Xindi-Reptilian': 'Xindi' }), ['Xindi']);
+  assert.deepStrictEqual(characterSpecies('Bajoran DS9 deputy 011', 'No sidebar.', names), ['Bajoran']);
+  assert.strictEqual(characterSpecies('Ayala', 'No sidebar.', names), null);
+});
+
+test('counts a character of mixed heritage as each species', () => {
+  const r = speciesIn('== Summary ==\n[[Tora Ziyal]] smiles.', ['Bajoran', 'Cardassian'], { 'Tora Ziyal': ['Cardassian', 'Bajoran'] });
+  assert.deepStrictEqual(r, { aliens: ['Bajoran', 'Cardassian'], mentioned: [] });
 });

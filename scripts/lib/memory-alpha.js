@@ -98,11 +98,57 @@ function storySections(wikitext) {
   return { seen: seen.join('\n'), named: named.join('\n') };
 }
 
+// Species (by aliens.json name) that a page title stands for: the species page itself or one of its plural or
+// "(species)" forms.
+function speciesNamed(title, names) {
+  return names.filter((n) => [n, `${n}s`, `${n} (species)`, `${n}s (species)`].includes(title));
+}
+
+// Character pages linked from an episode's cast lists: links after "as" ("[[Actor]] as [[Character]]"), on
+// sub-lines under an actor ("** [[Character]]"), and in Background characters lists. Actor links are left out.
+function castCharacters(wikitext) {
+  const lr = wikitext.split(/^==\s*Links and references\s*==\s*$/m)[1];
+  if (!lr) return [];
+  const cast = lr.split(/^===?\s*(?:References|External links)\s*===?\s*$/m)[0];
+  const out = new Set();
+  let background = false;
+  for (const line of cast.split('\n')) {
+    const head = line.match(/^=+\s*(.+?)\s*=+\s*$/);
+    if (head) { background = /background/i.test(head[1]); continue; }
+    const as = line.search(/\bas\b/);
+    const part = as >= 0 && /^\*[^*]/.test(line) ? line.slice(as) : /^\*\*/.test(line) || (background && /^\*/.test(line)) ? line : '';
+    for (const t of linkTargets(part)) out.add(t);
+  }
+  return [...out];
+}
+
+// Species (by aliens.json name) of a character page: every tracked species linked from its sidebar's species
+// field ("[[Vulcan]]/[[Human]] [[hybrid]]" is Vulcan) outside qualifiers in brackets, with `characters` mapping subspecies pages to species.
+// A page with no species field whose title starts with a species name ("Bajoran DS9 cmd officer 001") is that
+// species. Returns null when the page says nothing about species.
+function characterSpecies(title, wikitext, names, characters = {}) {
+  const field = wikitext.match(/^\s*\|\s*species\s*=(.*)$/m);
+  if (field) {
+    // Qualifiers don't count: "[[Human]] {{small|(with residual [[Borg]] DNA)}}", "(later hybridized with [[Gorn]])".
+    let value = field[1];
+    for (let prev; prev !== value;) { prev = value; value = value.replace(/\{\{small\|[^{}]*\}\}|\([^()]*\)/gi, ''); }
+    const found = new Set();
+    for (const t of linkTargets(value)) {
+      for (const n of speciesNamed(t, names)) found.add(n);
+      for (const n of [].concat(characters[t] ?? [])) found.add(n);
+    }
+    return names.filter((n) => found.has(n));
+  }
+  const first = title.split(/[ _]/)[0];
+  const byTitle = names.filter((n) => n === first);
+  return byTitle.length ? byTitle : null;
+}
+
 // Species (by aliens.json name) on a set of link targets: the species page itself ("Klingon", "Klingons",
 // "Klingon (species)"), its page of unnamed members ("Unnamed Klingons"), or a character or subspecies page
-// listed in `characters` (page title -> species).
+// listed in `characters` (page title -> species name, or a list of them for mixed heritage).
 function speciesLinked(targets, names, characters = {}) {
-  const via = new Set(Object.entries(characters).filter(([c]) => targets.has(c)).map(([, sp]) => sp));
+  const via = new Set(Object.entries(characters).filter(([c]) => targets.has(c)).flatMap(([, sp]) => [].concat(sp)));
   return names.filter((n) => via.has(n) || [n, `${n}s`, `${n} (species)`, `${n}s (species)`, `Unnamed ${n}s`].some((v) => targets.has(v)));
 }
 
@@ -149,4 +195,4 @@ function parseEpisodePage(wikitext, names, characters) {
   return { year: parseYear(sidebarFields(wikitext)), ...speciesIn(wikitext, names, characters) };
 }
 
-module.exports = { plain, sidebarFields, parseAirDate, parseYear, linkTargets, storySections, speciesLinked, speciesIn, parseLuaTable, episodeIndex, parseEpisodePage };
+module.exports = { plain, sidebarFields, parseAirDate, parseYear, linkTargets, storySections, speciesNamed, castCharacters, characterSpecies, speciesLinked, speciesIn, parseLuaTable, episodeIndex, parseEpisodePage };
