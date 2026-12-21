@@ -15,12 +15,14 @@ Concerns found while generating `data/episodes.json` with `npm run fetch` (940 e
 - **"First aired" date:** *The Cage* is dated 1988 (its first complete broadcast), so in the air-date view one TOS episode sits among early TNG.
 - **Streaming series:** for streaming series the date is the US premiere. International dates can differ by a day.
 
-## 3. Character → species map (`data/characters.json`)
+## 3. Character species
 
-- **Mixed heritage:** characters of mixed species count as fully one: B'Elanna Torres → Klingon, Spock → Vulcan.
-- **Ambiguous page titles:** "Zero", "Rom" and "Q" are matched by exact link target. A link to a different page with the same title would count wrongly. Seven of Nine is deliberately left out (human, ex-Borg).
+Each character's species is read from their Memory Alpha page, so the hand-kept list of about 50 characters is gone. `data/characters.json` now holds only overrides. What remains:
+
+- **Characters linked only from a summary or References:** species are looked up for characters in episodes' cast lists (about 10,000 pages). A character who is linked only from a summary or a References list, and never from any cast list, isn't looked up, and doesn't count unless listed in `data/characters.json`.
+- **Nicknames:** a link counts by the page it points to. "Number One" is Una Chin-Riley's page but is linked from TNG summaries for Riker, so it is overridden to no species. Other nicknames like it may still count wrongly.
+- **Form changes:** a page's species field is read as a whole, without dates. Agnes Jurati counts as Borg because she becomes the Borg Queen. Qualifiers in brackets are ignored, so Picard ("Human, with residual Borg DNA") and Marie Batel ("later hybridized with Gorn") count as human.
 - **Every appearance counts:** a character linked from an episode's summary or cast list counts as seen, including mirror-universe versions, holograms and voice-only roles (Q as Trelane's father in *The Squire of Gothos*). One linked only from References counts as mentioned.
-- **Incomplete list:** the map covers about 50 characters. Recurring characters who are missing make their species' episodes undercount.
 
 ## 4. Fetcher fragility
 
