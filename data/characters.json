@@ -1,6 +1,7 @@
 {
-  "_note": "Recurring characters (Memory Alpha page titles) and their species. An episode that links one of them counts that species as appearing. Used by scripts/fetch-episodes.js.",
+  "_note": "Recurring characters (Memory Alpha page titles) and their species, plus subspecies pages that count as their parent species (Xindi-Reptilian → Xindi). An episode that links one of them counts that species as appearing. Used by scripts/fetch-episodes.js.",
   "characters": {
+    "Xindi-Reptilian": "Xindi", "Xindi-Arboreal": "Xindi", "Xindi-Primate": "Xindi", "Xindi-Insectoid": "Xindi", "Xindi-Aquatic": "Xindi",
     "Spock": "Vulcan", "Sarek": "Vulcan", "T'Pol": "Vulcan", "Tuvok": "Vulcan", "Soval": "Vulcan",
     "Worf": "Klingon", "B'Elanna Torres": "Klingon", "Alexander Rozhenko": "Klingon", "Martok": "Klingon", "Gowron": "Klingon", "Kor": "Klingon", "L'Rell": "Klingon", "Voq": "Klingon",
     "Elnor": "Romulan", "Laris": "Romulan", "Tomalak": "Romulan",
