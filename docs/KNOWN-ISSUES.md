@@ -33,13 +33,12 @@ Each character's species is read from their Memory Alpha page, so the hand-kept 
 
 **Fix:** add a check that fails the fetch when an episode count or the number of species seen per series falls sharply compared with the committed data.
 
-## 5. Page weight and usability
+## 5. Usability
 
-- **Page weight:** `dist/index.html` is about 2.9 MB of inline SVG (two 940-column charts). It loads slowly on mobile.
 - **Tap targets:** at 5 px per episode, single episodes are hard to tap.
 - **Series labels:** short runs of a series in the in-universe view get no label, only shading.
 
-**Fix ideas:** render the episode charts client-side from embedded JSON, or add zoom, or filter by series or season.
+**Fix ideas:** add zoom, snap taps to the nearest dot, or filter by series or season.
 
 ## 6. Series levels are thresholds
 

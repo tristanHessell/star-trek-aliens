@@ -1,6 +1,7 @@
 // Generates dist/index.html: matrices of alien species × Star Trek series, and × individual episodes.
 const fs = require('node:fs');
 const path = require('node:path');
+const { esc, orderEpisodes, packEpisodes } = require('./lib/episode-chart');
 
 const ROOT = path.join(__dirname, '..');
 const QUADRANT_COLOURS = { Alpha: '#3b82f6', Beta: '#dc2626', Gamma: '#16a34a', Delta: '#d97706', '—': '#8b5cf6' };
@@ -57,80 +58,11 @@ function validate({ series, aliens, episodes = [] }) {
   }
 }
 
-// Episode orderings: by original air date, or by in-universe year (ties broken by air date).
-const ORDERS = {
-  aired: { label: 'by air date', sort: (a, b) => a.aired.localeCompare(b.aired), mark: (e) => e.aired.slice(0, 4) },
-  universe: { label: 'in-universe', sort: (a, b) => a.year - b.year || a.aired.localeCompare(b.aired), mark: (e) => String(e.year) },
-};
-
-function orderEpisodes(episodes, order) {
-  return [...episodes].sort(ORDERS[order].sort);
-}
-
-function renderEpisodeSvg({ aliens, episodes, series }, order) {
-  const eps = orderEpisodes(episodes, order);
-  const seenIn = (a) => eps.filter((e) => e.aliens.includes(a.name)).length;
-  const namedIn = (a) => eps.filter((e) => (e.mentioned || []).includes(a.name)).length;
-  const rows = aliens.map((a) => ({ a, n: seenIn(a), m: namedIn(a) })).filter((r) => r.n || r.m)
-    .sort((x, y) => y.n - x.n || y.m - x.m || x.a.name.localeCompare(y.a.name));
-  const seriesName = Object.fromEntries(series.map((s) => [s.id, s.name]));
-  // Dense layout when there are many episodes (the full fetched list is ~900).
-  const dense = eps.length > 150;
-  const cell = dense ? 5 : 16, row = 24, left = 120, top = 74, right = 60, dot = dense ? 2.4 : 5;
-  const width = left + eps.length * cell + right;
-  const height = top + rows.length * row + 20;
-  const out = [];
-  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" role="img" aria-label="Alien species by Star Trek episode, ordered ${ORDERS[order].label}">`);
-  // Shade each run of consecutive episodes from one series, and label the run and changes of year.
-  let shade = false, lastMark, seriesEnd = -Infinity, markEnd = -Infinity;
-  eps.forEach((e, i) => {
-    const x = left + i * cell;
-    if (i === 0 || eps[i - 1].series !== e.series) {
-      shade = !shade;
-      // Label a run only if it is wide enough to hold the label, so short interleaved runs don't mislabel long ones.
-      let len = 1;
-      while (eps[i + len] && eps[i + len].series === e.series) len++;
-      if (x >= seriesEnd && len * cell >= 26) { out.push(`<text class="col" x="${x + 2}" y="${top - 36}">${esc(e.series)}</text>`); seriesEnd = x + 34; }
-    }
-    if (shade) out.push(`<rect class="band" x="${x}" y="${top - 30}" width="${cell}" height="${height - top + 30}"/>`);
-    const mark = ORDERS[order].mark(e);
-    if (mark !== lastMark && x >= markEnd) {
-      out.push(`<text class="year" x="${x + 2}" y="${top - 52}">${mark}</text>`);
-      lastMark = mark; markEnd = x + 32;
-    }
-    const tip = `${seriesName[e.series]} ${e.code} "${e.title}": aired ${e.aired}, set in ${e.year}${e.yearEstimated ? ' (estimated)' : ''}. Seen: ${e.aliens.join(', ') || 'none'}. Mentioned: ${(e.mentioned || []).join(', ') || 'none'}`;
-    out.push(`<g class="tap" tabindex="0" data-tip="${esc(tip)}"><title>${esc(tip)}</title><rect class="hit" x="${x}" y="${top - 30}" width="${cell}" height="${30}"/><rect class="tick" x="${x + cell / 2 - (dense ? 0.5 : 1)}" y="${top - 22}" width="${dense ? 1 : 2}" height="14"/></g>`);
-  });
-  rows.forEach(({ a, n, m }, r) => {
-    const y = top + r * row + row / 2;
-    const colour = QUADRANT_COLOURS[a.quadrant];
-    const list = (f) => eps.filter(f).map((e) => `${e.series} ${e.code}`).join(', ') || 'none';
-    const where = `seen in ${n}: ${list((e) => e.aliens.includes(a.name))}; mentioned only in ${m}: ${list((e) => (e.mentioned || []).includes(a.name))}`;
-    out.push(`<line class="grid" x1="${left}" x2="${left + eps.length * cell}" y1="${y}" y2="${y}"/>`);
-    out.push(`<g class="tap" tabindex="0" data-tip="${esc(`${a.name}: ${where}`)}"><rect class="hit" x="0" y="${y - row / 2}" width="${left}" height="${row}"/><text class="row" x="${left - 10}" y="${y}" text-anchor="end" dominant-baseline="middle">${esc(a.name)}</text></g>`);
-    eps.forEach((e, i) => {
-      const seen = e.aliens.includes(a.name);
-      if (!seen && !(e.mentioned || []).includes(a.name)) return;
-      const cx = left + i * cell + cell / 2;
-      const tip = `${a.name} ${seen ? 'seen' : 'mentioned'} in ${e.series} ${e.code} "${e.title}" (aired ${e.aired}, set in ${e.year}${e.yearEstimated ? ' (estimated)' : ''})`;
-      const mark = seen
-        ? `<circle cx="${cx}" cy="${y}" r="${dot}" fill="${colour}" fill-opacity="0.85"/>`
-        : `<circle class="named" cx="${cx}" cy="${y}" r="${dot - 0.6}" stroke="${colour}"/>`;
-      out.push(`<g class="tap" tabindex="0" data-tip="${esc(tip)}"><rect class="hit" x="${cx - cell / 2}" y="${y - row / 2}" width="${cell}" height="${row}"/>${mark}</g>`);
-    });
-    out.push(`<text class="count" x="${left + eps.length * cell + 10}" y="${y}" dominant-baseline="middle">${n}</text>`);
-  });
-  out.push('</svg>');
-  return out.join('\n');
-}
-
 function rank(aliens) {
   const levels = (a) => Object.values(a.presence).filter((l) => l > 0);
   const score = (a) => levels(a).length * 10 + levels(a).reduce((x, y) => x + y, 0);
   return [...aliens].sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name));
 }
-
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 function renderSvg({ series, aliens }) {
   const rows = rank(aliens);
@@ -173,6 +105,10 @@ function renderSvg({ series, aliens }) {
   return out.join('\n');
 }
 
+// The chart code as a script defining EpisodeChart, and its data as JSON that can't close the script element early.
+const chartScript = () => `const EpisodeChart = (() => { const module = {};\n${fs.readFileSync(path.join(__dirname, 'lib/episode-chart.js'), 'utf8')}\nreturn module.exports; })();`;
+const chartData = (data) => JSON.stringify(packEpisodes(data, QUADRANT_COLOURS)).replace(/</g, '\\u003c');
+
 function renderPage(data) {
   const legend = Object.entries(QUADRANT_COLOURS)
     .map(([q, c]) => `<span><i style="background:${c}"></i>${q === '—' ? 'Extra-dimensional' : `${q} Quadrant`}</span>`)
@@ -200,8 +136,11 @@ function renderPage(data) {
   svg .empty { fill: var(--muted); opacity: .3; }
   svg .named { fill: none; stroke-width: 1.2; stroke-opacity: .8; }
   svg .hit { fill: transparent; }
+  svg .cursor { fill: var(--muted); fill-opacity: .25; }
+  .scroll svg { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
   svg .tap { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
   svg .tap.on .hit, svg .tap:focus-visible .hit { fill: var(--muted); fill-opacity: .25; }
+  .scroll svg.keys:focus { outline: 2px solid var(--fg); outline-offset: -2px; }
   .views { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
   .views button { font: inherit; font-size: 13px; padding: .35rem .8rem; border-radius: 999px; border: 1px solid var(--muted); background: none; color: var(--fg); cursor: pointer; }
   .views button[aria-selected="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
@@ -213,7 +152,7 @@ function renderPage(data) {
   svg .grid { stroke: var(--muted); stroke-opacity: .15; }
   footer { margin: 2rem 0 1rem; font-size: 12px; color: var(--muted); }
   footer a { color: inherit; }
-  #info { position: sticky; bottom: 0; margin: 1rem 0 0; padding: .75rem 1rem; border-radius: 8px; background: var(--band); color: var(--fg); min-height: 1.5em; box-shadow: 0 -2px 8px rgb(0 0 0 / .15); }
+  #info { position: sticky; bottom: 0; margin: 1rem 0 0; padding: .75rem 1rem; border-radius: 8px; background: var(--band); color: var(--fg); min-height: 1.5em; max-height: 35vh; overflow-y: auto; box-shadow: 0 -2px 8px rgb(0 0 0 / .15); }
   @media (max-width: 600px) { body { padding: 1rem .5rem; } h1 { font-size: 1.3rem; } }
 </style>
 </head>
@@ -233,15 +172,19 @@ ${renderSvg(data)}
 </section>
 <section class="view" data-view="aired" hidden>
 <p class="note">${data.episodes.length} episodes, in the order they first aired. Year labels mark the air year; shaded columns group each series. Filled dots mark species seen in the episode, hollow rings species only mentioned; the count on the right is episodes seen in.</p>
-<div class="scroll">${renderEpisodeSvg(data, 'aired')}</div>
+<div class="scroll" data-chart="aired"></div>
 </section>
 <section class="view" data-view="universe" hidden>
 <p class="note">The same episodes in in-universe chronological order, from time-travel trips to the 20th century to Discovery's 32nd century; episodes set in the same year keep air-date order. Year labels mark the in-universe year. Filled dots: seen; hollow rings: only mentioned.</p>
-<div class="scroll">${renderEpisodeSvg(data, 'universe')}</div>
+<div class="scroll" data-chart="universe"></div>
 </section>
 <footer>Episode data (episode lists, air dates, in-universe years and species) comes from <a href="https://memory-alpha.fandom.com/">Memory Alpha</a>, used under the <a href="https://creativecommons.org/licenses/by-nc/4.0/">Creative Commons Attribution-NonCommercial</a> licence. This is a non-commercial fan project and is not affiliated with Memory Alpha, Fandom, CBS Studios or Paramount. Star Trek and related marks are trademarks of CBS Studios Inc.</footer>
 <div id="info" aria-live="polite">Tap a dot, species name, series or episode for details.</div>
 </main>
+<script type="application/json" id="episodes">${chartData(data)}</script>
+<script>
+${chartScript()}
+</script>
 <script>
   const info = document.getElementById('info');
   let on;
@@ -249,12 +192,58 @@ ${renderSvg(data)}
     const b = e.target.closest('button'); if (!b) return;
     document.querySelectorAll('.views button').forEach((x) => x.setAttribute('aria-selected', x === b));
     document.querySelectorAll('.view').forEach((v) => { v.hidden = v.dataset.view !== b.dataset.view; });
+    drawChart(document.querySelector('[data-chart="' + b.dataset.view + '"]'));
   });
   const show = (g) => { if (on) on.classList.remove('on'); on = g; if (!g) return; g.classList.add('on'); info.textContent = g.dataset.tip; };
+  const hover = matchMedia('(hover: hover)').matches;
+  let episodes;
+  // Draws an episode chart the first time its tab is opened.
+  function drawChart(box) {
+    if (!box || box.firstChild) return;
+    episodes ??= EpisodeChart.unpackEpisodes(JSON.parse(document.getElementById('episodes').textContent));
+    const chart = EpisodeChart.layoutChart(episodes, box.dataset.chart);
+    box.innerHTML = EpisodeChart.renderChart(chart);
+    const svg = box.firstChild, cursor = svg.querySelector('.cursor');
+    let at = null, near, pointer = false;
+    // The outline, and starting on the first species, are for keyboard use only, not for a tap that focuses the chart.
+    svg.addEventListener('pointerdown', () => { pointer = true; svg.classList.remove('keys'); });
+    svg.addEventListener('blur', () => { pointer = false; });
+    const select = (place) => {
+      at = place;
+      cursor.setAttribute('visibility', at ? 'visible' : 'hidden');
+      if (!at) return;
+      for (const [k, v] of Object.entries(EpisodeChart.boxOf(chart, at))) cursor.setAttribute(k, v);
+      info.textContent = EpisodeChart.describe(chart, at);
+    };
+    // Scrolls to the selection, clear of the details panel stuck to the bottom of the window.
+    const reveal = () => {
+      const c = cursor.getBoundingClientRect(), b = box.getBoundingClientRect(), bottom = info.getBoundingClientRect().top;
+      if (c.left < b.left) box.scrollLeft -= b.left - c.left + 40;
+      else if (c.right > b.right) box.scrollLeft += c.right - b.right + 40;
+      if (c.top < 0) scrollBy(0, c.top - 10);
+      else if (c.bottom > bottom) scrollBy(0, c.bottom - bottom + 10);
+    };
+    const under = (e) => {
+      const r = svg.getBoundingClientRect(), scale = chart.width / r.width;
+      return EpisodeChart.locate(chart, (e.clientX - r.left) * scale, (e.clientY - r.top) * scale);
+    };
+    svg.addEventListener('click', (e) => { select(under(e)); near = at?.col; });
+    if (hover) svg.addEventListener('mousemove', (e) => { const p = under(e); if (p && (p.row !== at?.row || p.col !== at?.col)) { select(p); near = p.col; } });
+    svg.addEventListener('focus', () => { if (pointer) return; svg.classList.add('keys'); if (!at) { select({ row: 0, col: -1 }); near = -1; reveal(); } });
+    svg.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const to = EpisodeChart.moveFrom(chart, at || { row: 0, col: -1 }, e.key, near);
+      if (!to) return;
+      e.preventDefault();
+      svg.classList.add('keys');
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') near = to.col;
+      select(to); reveal();
+    });
+  }
   document.querySelectorAll('svg').forEach((svg) => {
     svg.addEventListener('click', (e) => show(e.target.closest('.tap')));
     svg.addEventListener('focusin', (e) => show(e.target.closest('.tap')));
-    if (matchMedia('(hover: hover)').matches) svg.addEventListener('mouseover', (e) => { const g = e.target.closest('.tap'); if (g) show(g); });
+    if (hover) svg.addEventListener('mouseover', (e) => { const g = e.target.closest('.tap'); if (g) show(g); });
   });
 </script>
 </body>
@@ -272,4 +261,4 @@ function build(outDir = path.join(ROOT, 'dist')) {
 
 if (require.main === module) console.log(`Wrote ${path.relative(ROOT, build())}`);
 
-module.exports = { loadData, derivePresence, validate, rank, orderEpisodes, renderSvg, renderEpisodeSvg, renderPage, build };
+module.exports = { loadData, derivePresence, validate, rank, orderEpisodes, renderSvg, renderPage, build };
