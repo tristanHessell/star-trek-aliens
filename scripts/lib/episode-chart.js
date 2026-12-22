@@ -39,9 +39,14 @@ function unpackEpisodes({ series, aliens, episodes }) {
   };
 }
 
-// Everything needed to draw a chart and look things up in it. rows[].marks maps an episode's column to 'seen' or 'mentioned'.
-function layoutChart({ aliens, episodes }, order) {
-  const eps = orderEpisodes(episodes, order);
+// Zoom levels: the width of an episode in px, and the radius of its dots.
+const ZOOMS = [{ label: 'Small', cell: 5, dot: 2.4 }, { label: 'Medium', cell: 12, dot: 4 }, { label: 'Large', cell: 24, dot: 6 }];
+// How far, in px, a tap can be from a dot and still pick it. Twice this is about the size of a fingertip.
+const SNAP = 22;
+
+// Everything needed to draw a chart, of all series or just one, and look things up in it. rows[].marks maps an episode's column to 'seen' or 'mentioned'.
+function layoutChart({ aliens, episodes }, order, { zoom = 0, series = '' } = {}) {
+  const eps = orderEpisodes(series ? episodes.filter((e) => e.series === series) : episodes, order);
   const marksOf = new Map(aliens.map((a) => [a.name, new Map()]));
   eps.forEach((e, i) => {
     for (const n of e.mentioned) marksOf.get(n).set(i, 'mentioned');
@@ -53,11 +58,10 @@ function layoutChart({ aliens, episodes }, order) {
     return { ...a, marks, seen, mentioned: marks.size - seen };
   }).filter((r) => r.marks.size)
     .sort((x, y) => y.seen - x.seen || y.mentioned - x.mentioned || x.name.localeCompare(y.name));
-  // Dense layout when there are many episodes (the full fetched list is ~900).
-  const dense = eps.length > 150;
-  const cell = dense ? 5 : 16, row = 24, left = 120, top = 74, right = 60;
+  const { cell, dot } = ZOOMS[zoom];
+  const row = 24, left = 120, top = 74, right = 60;
   return {
-    order, eps, rows, dense, cell, row, left, top, header: 30, dot: dense ? 2.4 : 5,
+    order, series, eps, rows, cell, row, left, top, header: 30, dot,
     plot: eps.length * cell, width: left + eps.length * cell + right, height: top + rows.length * row + 20,
   };
 }
@@ -71,7 +75,7 @@ function circles(xs, y, r) {
 function renderChart(c) {
   const { eps, rows, cell, row, left, top, header, dot, plot, width, height } = c;
   const right = left + plot;
-  const labels = [], bands = [], ticks = [], tick = c.dense ? 1 : 2;
+  const labels = [], bands = [], ticks = [], tick = cell > 5 ? 2 : 1;
   // Shade every other run of consecutive episodes from one series, and label the runs and changes of year.
   let shade = false, lastMark, seriesEnd = -Infinity, markEnd = -Infinity;
   eps.forEach((e, i) => {
@@ -100,20 +104,48 @@ function renderChart(c) {
       + `<text class="count" x="${right + 10}" y="${y}" dominant-baseline="middle">${r.seen}</text>`;
   });
   const grid = rows.map((r, i) => `M${left} ${top + i * row + row / 2}H${right}`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" tabindex="0" role="application" aria-label="Alien species by Star Trek episode, ordered ${ORDERS[c.order].label}. Use the arrow keys to move between species and episodes.">`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" tabindex="0" role="application" aria-label="Alien species by ${c.series ? esc(eps[0].seriesName) : 'Star Trek'} episode, ordered ${ORDERS[c.order].label}. Use the arrow keys to move between species and episodes.">`
     + `<path class="band" d="${bands.join('')}"/><rect class="cursor" visibility="hidden"/><path class="tick" d="${ticks.join('')}"/><path class="grid" d="${grid}"/>`
     + `${labels.join('')}${lines.join('')}</svg>`;
 }
 
 // A place in the chart is { row, col }. Row -1 is the strip of episode ticks; col -1 is the species names.
 
-// The place at a point in the chart's own coordinates, or null if nothing is there.
-function locate(c, x, y) {
+// The place at a point in the chart's own coordinates, or null if nothing is there. With snap, a point in a gap finds
+// the nearest dot in its row that is within that many px.
+function locate(c, x, y, snap = 0) {
   const row = y < c.top ? (y >= c.top - c.header ? -1 : null) : Math.floor((y - c.top) / c.row);
   const col = x < c.left ? (x >= 0 ? -1 : null) : Math.floor((x - c.left) / c.cell);
   if (row === null || col === null || row >= c.rows.length || col >= c.eps.length) return null;
   if (row === -1) return col === -1 ? null : { row, col };
-  return col === -1 || c.rows[row].marks.has(col) ? { row, col } : null;
+  if (col === -1 || c.rows[row].marks.has(col)) return { row, col };
+  let best = null, distance = snap;
+  for (const m of c.rows[row].marks.keys()) {
+    const d = Math.abs(c.left + (m + 0.5) * c.cell - x);
+    if (d <= distance) { best = { row, col: m }; distance = d; }
+  }
+  return best;
+}
+
+// The same species and episode in another layout of the same data, or null if it isn't there.
+function placeIn(from, to, { row, col }) {
+  const r = row === -1 ? -1 : to.rows.findIndex((x) => x.name === from.rows[row].name);
+  const e = col === -1 ? -1 : to.eps.indexOf(from.eps[col]);
+  return (row !== -1 && r === -1) || (col !== -1 && e === -1) ? null : { row: r, col: e };
+}
+
+// Where to scroll a new layout so that what was on screen stays put: the selected episode if it was in view, or else the
+// one in the middle. A chart that was at its start, or whose episode is now filtered out, goes to the start.
+function scrollFor(from, to, scrollLeft, viewWidth, at) {
+  const middle = (c, col) => c.left + (col + 0.5) * c.cell;
+  let x = at && at.col !== -1 ? middle(from, at.col) : -1;
+  if (x < scrollLeft || x > scrollLeft + viewWidth) {
+    if (scrollLeft <= 0) return 0;
+    x = scrollLeft + viewWidth / 2;
+  }
+  const col = Math.max(0, Math.min(from.eps.length - 1, Math.floor((x - from.left) / from.cell)));
+  const now = to.eps.indexOf(from.eps[col]);
+  return now === -1 ? 0 : Math.max(0, middle(to, now) - (x - scrollLeft));
 }
 
 // The box to highlight for a place.
@@ -151,4 +183,4 @@ function moveFrom(c, at, key, near = at.col) {
   return { row: to, col: [...c.rows[to].marks.keys()].reduce((a, b) => (Math.abs(b - near) < Math.abs(a - near) ? b : a)) };
 }
 
-module.exports = { ORDERS, esc, orderEpisodes, packEpisodes, unpackEpisodes, layoutChart, renderChart, locate, boxOf, describe, moveFrom };
+module.exports = { ORDERS, ZOOMS, SNAP, esc, orderEpisodes, packEpisodes, unpackEpisodes, layoutChart, renderChart, locate, placeIn, scrollFor, boxOf, describe, moveFrom };
