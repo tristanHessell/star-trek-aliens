@@ -8,7 +8,7 @@
 // Episode lists, codes and air dates come from Memory Alpha's EpisodeData modules; the in-universe year comes
 // from each episode page's infobox, and species from its links: Summary and cast lists for seen, References for mentioned.
 // Raw wikitext is cached in .cache/memory-alpha/ so re-runs are cheap and polite to the wiki.
-// Behind an HTTPS proxy, Node's fetch needs NODE_USE_ENV_PROXY=1 (Node >= 22.21); `npm run fetch` sets it.
+// Behind an HTTPS proxy, Node's fetch needs --use-env-proxy (Node >= 22.21 or >= 24.5); `npm run fetch` passes it.
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseLuaTable, episodeIndex, parseEpisodePage, castCharacters, characterSpecies } = require('./lib/memory-alpha');
