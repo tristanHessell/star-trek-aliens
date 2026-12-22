@@ -59,7 +59,7 @@ function layoutChart({ aliens, episodes }, order, { zoom = 0, series = '' } = {}
   }).filter((r) => r.marks.size)
     .sort((x, y) => y.seen - x.seen || y.mentioned - x.mentioned || x.name.localeCompare(y.name));
   const { cell, dot } = ZOOMS[zoom];
-  const row = 24, left = 120, top = 74, right = 60;
+  const row = 24, left = 90, top = 74, right = 60;
   return {
     order, series, eps, rows, cell, row, left, top, header: 30, dot,
     plot: eps.length * cell, width: left + eps.length * cell + right, height: top + rows.length * row + 20,
@@ -72,6 +72,7 @@ function circles(xs, y, r) {
   return xs.map((x) => `M${Math.round((x - r) * 10) / 10}${ring}`).join('');
 }
 
+// The plot, and the species names as a separate strip over its left end, which CSS keeps in view as the plot scrolls.
 function renderChart(c) {
   const { eps, rows, cell, row, left, top, header, dot, plot, width, height } = c;
   const right = left + plot;
@@ -98,15 +99,17 @@ function renderChart(c) {
   const lines = rows.map((r, i) => {
     const y = top + i * row + row / 2;
     const dots = (kind, radius) => circles([...r.marks].filter(([, m]) => m === kind).map(([col]) => left + col * cell + cell / 2), y, radius);
-    return `<text class="row" x="${left - 10}" y="${y}" text-anchor="end" dominant-baseline="middle">${esc(r.name)}</text>`
-      + `<path d="${dots('seen', dot)}" fill="${r.colour}" fill-opacity="0.85"/>`
+    return `<path d="${dots('seen', dot)}" fill="${r.colour}" fill-opacity="0.85"/>`
       + `<path class="named" d="${dots('mentioned', dot - 0.6)}" stroke="${r.colour}"/>`
       + `<text class="count" x="${right + 10}" y="${y}" dominant-baseline="middle">${r.seen}</text>`;
   });
   const grid = rows.map((r, i) => `M${left} ${top + i * row + row / 2}H${right}`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" tabindex="0" role="application" aria-label="Alien species by ${c.series ? esc(eps[0].seriesName) : 'Star Trek'} episode, ordered ${ORDERS[c.order].label}. Use the arrow keys to move between species and episodes.">`
+  const names = rows.map((r, i) => `<text class="row" x="${left - 10}" y="${top + i * row + row / 2}" text-anchor="end" dominant-baseline="middle">${esc(r.name)}</text>`);
+  return `<div class="chart"><svg class="names" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${left} ${height}" width="${left}" style="margin-right:-${left}px" aria-hidden="true">`
+    + `<rect class="cursor" visibility="hidden"/>${names.join('')}</svg>`
+    + `<svg class="plot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" tabindex="0" role="application" aria-label="Alien species by ${c.series ? esc(eps[0].seriesName) : 'Star Trek'} episode, ordered ${ORDERS[c.order].label}. Use the arrow keys to move between species and episodes.">`
     + `<path class="band" d="${bands.join('')}"/><rect class="cursor" visibility="hidden"/><path class="tick" d="${ticks.join('')}"/><path class="grid" d="${grid}"/>`
-    + `${labels.join('')}${lines.join('')}</svg>`;
+    + `${labels.join('')}${lines.join('')}</svg></div>`;
 }
 
 // A place in the chart is { row, col }. Row -1 is the strip of episode ticks; col -1 is the species names.
@@ -139,9 +142,10 @@ function placeIn(from, to, { row, col }) {
 function scrollFor(from, to, scrollLeft, viewWidth, at) {
   const middle = (c, col) => c.left + (col + 0.5) * c.cell;
   let x = at && at.col !== -1 ? middle(from, at.col) : -1;
-  if (x < scrollLeft || x > scrollLeft + viewWidth) {
+  // The names cover the left end of the view.
+  if (x < scrollLeft + from.left || x > scrollLeft + viewWidth) {
     if (scrollLeft <= 0) return 0;
-    x = scrollLeft + viewWidth / 2;
+    x = scrollLeft + (from.left + viewWidth) / 2;
   }
   const col = Math.max(0, Math.min(from.eps.length - 1, Math.floor((x - from.left) / from.cell)));
   const now = to.eps.indexOf(from.eps[col]);
