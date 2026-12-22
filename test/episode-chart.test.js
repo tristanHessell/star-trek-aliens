@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { loadData, renderPage } = require('../scripts/build');
-const { packEpisodes, unpackEpisodes, layoutChart, renderChart, locate, boxOf, describe, moveFrom } = require('../scripts/lib/episode-chart');
+const { packEpisodes, unpackEpisodes, layoutChart, renderChart, locate, placeIn, scrollFor, boxOf, describe, moveFrom } = require('../scripts/lib/episode-chart');
 
 const COLOURS = { Alpha: '#00f', Beta: '#f00' };
 const ep = (code, year, aliens, mentioned = []) => ({ series: 'TOS', code, title: `T${code}`, aired: `1966-09-0${code}`, year, aliens, mentioned });
@@ -10,7 +10,8 @@ const small = {
   aliens: [{ name: 'Andorian', quadrant: 'Alpha' }, { name: 'Romulan', quadrant: 'Beta' }, { name: 'Unused', quadrant: 'Alpha' }],
   episodes: [ep('1', 2268, ['Romulan']), ep('2', 2267, [], ['Andorian']), ep('3', 2266, ['Romulan'], ['Andorian'])],
 };
-const chartOf = (order) => layoutChart(unpackEpisodes(packEpisodes(small, COLOURS)), order);
+const smallData = unpackEpisodes(packEpisodes(small, COLOURS));
+const chartOf = (order, view) => layoutChart(smallData, order, view);
 const embedded = (html) => JSON.parse(html.match(/<script type="application\/json" id="episodes">([\s\S]*?)<\/script>/)[1]);
 
 test('embedded data matches the episode data', () => {
@@ -79,4 +80,45 @@ test('arrow keys step between marked episodes and keep their column', () => {
   assert.deepStrictEqual(moveFrom(c, { row: 0, col: 0 }, 'ArrowUp'), { row: -1, col: 0 });
   assert.deepStrictEqual(moveFrom(c, { row: 0, col: 2 }, 'Home'), { row: 0, col: -1 });
   assert.strictEqual(moveFrom(c, { row: 0, col: 0 }, 'Tab'), null);
+});
+
+test('a tap in a gap snaps to the nearest dot in its row, within reach', () => {
+  const c = chartOf('aired', { zoom: 2 });
+  const gap = boxOf(c, { row: 0, col: 1 });
+  assert.deepStrictEqual(locate(c, gap.x + 2, gap.y + 5, 22), { row: 0, col: 0 });
+  assert.deepStrictEqual(locate(c, gap.x + 22, gap.y + 5, 22), { row: 0, col: 2 });
+  assert.strictEqual(locate(c, gap.x + 12, gap.y + 5, 10), null);
+  assert.strictEqual(locate(c, gap.x + 12, gap.y + 5), null);
+});
+
+test('filters to one series, dropping species not in it', () => {
+  const data = loadData();
+  const all = unpackEpisodes(packEpisodes(data, COLOURS));
+  for (const s of data.series) {
+    const eps = data.episodes.filter((e) => e.series === s.id);
+    const c = layoutChart(all, 'universe', { series: s.id });
+    assert.strictEqual(c.eps.length, eps.length);
+    const species = new Set(eps.flatMap((e) => [...e.aliens, ...(e.mentioned || [])]));
+    assert.deepStrictEqual(c.rows.map((r) => r.name).sort(), [...species].sort());
+    assert.ok(renderChart(c).includes(`>${s.id}</text>`), `${s.id} is labelled`);
+  }
+});
+
+test('zooming and filtering keep the selection and the place on screen', () => {
+  const all = unpackEpisodes(packEpisodes(loadData(), COLOURS));
+  const from = layoutChart(all, 'aired'), to = layoutChart(all, 'aired', { zoom: 2 });
+  const at = { row: 1, col: [...from.rows[1].marks.keys()][200] };
+  const middle = (c, p) => boxOf(c, p).x + c.cell / 2;
+  const scroll = middle(from, at) - 100;
+  assert.deepStrictEqual(placeIn(from, to, at), at);
+  assert.strictEqual(middle(to, at) - scrollFor(from, to, scroll, 360, at), 100);
+  // With nothing selected in view, the episode in the middle stays there.
+  const x = scrollFor(from, to, 1000, 360, null) + 180;
+  assert.strictEqual(Math.floor((x - to.left) / to.cell), Math.floor((1180 - from.left) / from.cell));
+  assert.strictEqual(scrollFor(from, to, 0, 360, null), 0);
+  const { series } = from.eps[at.col];
+  const same = layoutChart(all, 'aired', { series }), other = layoutChart(all, 'aired', { series: series === 'TOS' ? 'TNG' : 'TOS' });
+  assert.strictEqual(describe(same, placeIn(from, same, at)), describe(from, at));
+  assert.strictEqual(placeIn(from, other, at), null);
+  assert.strictEqual(scrollFor(from, other, scroll, 360, at), 0);
 });

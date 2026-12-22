@@ -1,7 +1,7 @@
 // Generates dist/index.html: matrices of alien species × Star Trek series, and × individual episodes.
 const fs = require('node:fs');
 const path = require('node:path');
-const { esc, orderEpisodes, packEpisodes } = require('./lib/episode-chart');
+const { ZOOMS, esc, orderEpisodes, packEpisodes } = require('./lib/episode-chart');
 
 const ROOT = path.join(__dirname, '..');
 const QUADRANT_COLOURS = { Alpha: '#3b82f6', Beta: '#dc2626', Gamma: '#16a34a', Delta: '#d97706', '—': '#8b5cf6' };
@@ -145,6 +145,11 @@ function renderPage(data) {
   .views button { font: inherit; font-size: 13px; padding: .35rem .8rem; border-radius: 999px; border: 1px solid var(--muted); background: none; color: var(--fg); cursor: pointer; }
   .views button[aria-selected="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
   .note { font-size: 13px; }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; margin-bottom: 1rem; font-size: 13px; color: var(--muted); }
+  .tools[hidden] { display: none; }
+  .tools > * { display: flex; align-items: center; gap: .5rem; }
+  .tools button, .tools select { font: inherit; min-height: 36px; padding: .35rem .8rem; border-radius: 8px; border: 1px solid var(--muted); background: var(--bg); color: var(--fg); cursor: pointer; }
+  .tools button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
   .scroll { overflow-x: auto; }
   .scroll svg { width: auto; max-width: none; }
   svg .year { font-size: 10px; fill: var(--muted); }
@@ -166,6 +171,10 @@ function renderPage(data) {
   <button role="tab" data-view="universe" aria-selected="false">Episodes in-universe</button>
 </div>
 <div class="legend">${legend}</div>
+<div class="tools" hidden>
+  <div role="group" aria-label="Zoom">Zoom ${ZOOMS.map((z, i) => `<button type="button" data-zoom="${i}" aria-pressed="${i === 0}">${z.label}</button>`).join('')}</div>
+  <label>Series <select autocomplete="off"><option value="">All series</option>${data.series.filter((s) => data.episodes.some((e) => e.series === s.id)).map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></label>
+</div>
 <section class="view" data-view="series">
 <p class="note">Bigger dots mean a bigger role, worked out from the episodes a species is seen in: occasional (1–2 episodes), recurring (3 or more), or central (at least half the series' episodes, or a main-cast character). A hollow ring means the species is only mentioned in that series: named in dialogue or shown on a display, never seen.</p>
 ${renderSvg(data)}
@@ -187,6 +196,7 @@ ${chartScript()}
 </script>
 <script>
   const info = document.getElementById('info');
+  const hint = info.textContent;
   let on;
   document.querySelector('.views').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -197,19 +207,34 @@ ${chartScript()}
   const show = (g) => { if (on) on.classList.remove('on'); on = g; if (!g) return; g.classList.add('on'); info.textContent = g.dataset.tip; };
   const hover = matchMedia('(hover: hover)').matches;
   let episodes;
-  // Draws an episode chart the first time its tab is opened.
+  const shown = { zoom: 0, series: '' }, drawn = {};
+  const tools = document.querySelector('.tools');
+  const openChart = () => document.querySelector('.view:not([hidden]) [data-chart]');
+  tools.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    tools.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    shown.zoom = +b.dataset.zoom; drawChart(openChart());
+  });
+  tools.querySelector('select').addEventListener('change', (e) => { shown.series = e.target.value; drawChart(openChart()); });
+  // Draws an episode chart when its tab is opened, unless it is already drawn at this zoom and for this series.
   function drawChart(box) {
-    if (!box || box.firstChild) return;
+    tools.hidden = !box;
+    if (!box) return;
+    const order = box.dataset.chart, was = drawn[order];
+    if (was && was.zoom === shown.zoom && was.series === shown.series) return;
     episodes ??= EpisodeChart.unpackEpisodes(JSON.parse(document.getElementById('episodes').textContent));
-    const chart = EpisodeChart.layoutChart(episodes, box.dataset.chart);
+    const chart = EpisodeChart.layoutChart(episodes, order, shown);
+    const scroll = was ? EpisodeChart.scrollFor(was.chart, chart, box.scrollLeft, box.clientWidth, was.at) : 0;
+    const now = drawn[order] = { ...shown, chart, at: null };
     box.innerHTML = EpisodeChart.renderChart(chart);
+    box.scrollLeft = scroll;
     const svg = box.firstChild, cursor = svg.querySelector('.cursor');
     let at = null, near, pointer = false;
     // The outline, and starting on the first species, are for keyboard use only, not for a tap that focuses the chart.
     svg.addEventListener('pointerdown', () => { pointer = true; svg.classList.remove('keys'); });
     svg.addEventListener('blur', () => { pointer = false; });
     const select = (place) => {
-      at = place;
+      at = now.at = place;
       cursor.setAttribute('visibility', at ? 'visible' : 'hidden');
       if (!at) return;
       for (const [k, v] of Object.entries(EpisodeChart.boxOf(chart, at))) cursor.setAttribute(k, v);
@@ -223,12 +248,12 @@ ${chartScript()}
       if (c.top < 0) scrollBy(0, c.top - 10);
       else if (c.bottom > bottom) scrollBy(0, c.bottom - bottom + 10);
     };
-    const under = (e) => {
+    const under = (e, snap) => {
       const r = svg.getBoundingClientRect(), scale = chart.width / r.width;
-      return EpisodeChart.locate(chart, (e.clientX - r.left) * scale, (e.clientY - r.top) * scale);
+      return EpisodeChart.locate(chart, (e.clientX - r.left) * scale, (e.clientY - r.top) * scale, snap * scale);
     };
-    svg.addEventListener('click', (e) => { select(under(e)); near = at?.col; });
-    if (hover) svg.addEventListener('mousemove', (e) => { const p = under(e); if (p && (p.row !== at?.row || p.col !== at?.col)) { select(p); near = p.col; } });
+    svg.addEventListener('click', (e) => { select(under(e, EpisodeChart.SNAP)); near = at?.col; });
+    if (hover) svg.addEventListener('mousemove', (e) => { const p = under(e, 0); if (p && (p.row !== at?.row || p.col !== at?.col)) { select(p); near = p.col; } });
     svg.addEventListener('focus', () => { if (pointer) return; svg.classList.add('keys'); if (!at) { select({ row: 0, col: -1 }); near = -1; reveal(); } });
     svg.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -239,6 +264,10 @@ ${chartScript()}
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') near = to.col;
       select(to); reveal();
     });
+    if (was?.at) {
+      select(EpisodeChart.placeIn(was.chart, chart, was.at)); near = at?.col;
+      if (!at) info.textContent = hint;
+    }
   }
   document.querySelectorAll('svg').forEach((svg) => {
     svg.addEventListener('click', (e) => show(e.target.closest('.tap')));

@@ -35,10 +35,10 @@ Each character's species is read from their Memory Alpha page, so the hand-kept 
 
 ## 5. Usability
 
-- **Tap targets:** at 5 px per episode, single episodes are hard to tap.
-- **Series labels:** short runs of a series in the in-universe view get no label, only shading.
+- **Species names scroll away:** in the episode views the names are at the left end of the chart, so they go out of sight as you scroll, sooner when zoomed in. Tapping a dot still names its species.
+- **Series labels:** with all series shown, short runs of a series in the in-universe view get no label, only shading.
 
-**Fix ideas:** add zoom, snap taps to the nearest dot, or filter by series or season.
+**Fix idea:** keep the species names in place while the chart scrolls.
 
 ## 6. Series levels are thresholds
 
