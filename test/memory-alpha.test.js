@@ -117,3 +117,13 @@ test('counts a character of mixed heritage as each species', () => {
   const r = speciesIn('== Summary ==\n[[Tora Ziyal]] smiles.', ['Bajoran', 'Cardassian'], { 'Tora Ziyal': ['Cardassian', 'Bajoran'] });
   assert.deepStrictEqual(r, { aliens: ['Bajoran', 'Cardassian'], mentioned: [] });
 });
+
+const { charactersToLookUp } = require('../scripts/lib/memory-alpha');
+
+test('looks up crossover characters from the cast lists of other series', () => {
+  const cast = (...names) => `== Links and references ==\n=== Starring ===\n${names.map((n) => `* [[Actor]] as [[${n}]]`).join('\n')}\n`;
+  const prodigy = `== Summary ==\n[[Dal R'El]] meets [[Worf]] near [[Tars Lamora]].\n${cast("Dal R'El")}`;
+  const tng = cast('Worf', 'Data');
+  assert.deepStrictEqual(charactersToLookUp([prodigy], [prodigy, tng]), ["Dal R'El", 'Worf']);
+  assert.deepStrictEqual(charactersToLookUp([prodigy, tng], [prodigy, tng]), ["Dal R'El", 'Worf', 'Data']);
+});

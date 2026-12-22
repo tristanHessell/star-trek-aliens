@@ -13,7 +13,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { sharpDrops } = require('./lib/check-counts');
-const { parseLuaTable, episodeIndex, parseEpisodePage, castCharacters, characterSpecies } = require('./lib/memory-alpha');
+const { parseLuaTable, episodeIndex, parseEpisodePage, charactersToLookUp, characterSpecies } = require('./lib/memory-alpha');
 
 const ROOT = path.join(__dirname, '..');
 const API = 'https://memory-alpha.fandom.com/api.php';
@@ -121,20 +121,25 @@ async function main() {
   const episodes = previous.filter((e) => !wanted.includes(e.series));
   const warnings = [];
 
-  // Load every episode page first, so the characters in all of their cast lists can be looked up together.
-  const loaded = [];
-  for (const id of wanted) {
+  // Load the episode pages of every series first, even for --series: which characters count depends on all the cast lists.
+  const loaded = [], others = [];
+  for (const id of new Set([...wanted, ...series.map((s) => s.id)])) {
     const list = index.filter((e) => e.series === id);
-    if (!list.length) { warnings.push(`${id}: no episodes in Module:EpisodeData/CP`); continue; }
-    process.stderr.write(`${id}: ${list.length} episodes\n`);
+    const isWanted = wanted.includes(id);
+    if (!list.length && isWanted) warnings.push(`${id}: no episodes in Module:EpisodeData/CP`);
+    if (!list.length) continue;
+    process.stderr.write(`${id}: ${list.length} episodes${isWanted ? '' : ' (cast lists only)'}\n`);
     const texts = await pages(list.map((e) => `${e.title} (episode)`));
     const bare = list.filter((e) => !texts.has(`${e.title} (episode)`)).map((e) => e.title);
     const bareTexts = await pages(bare);
-    loaded.push({ id, list: list.map((e) => ({ ...e, text: texts.get(`${e.title} (episode)`) ?? bareTexts.get(e.title) })) });
+    (isWanted ? loaded : others).push({ id, list: list.map((e) => ({ ...e, text: texts.get(`${e.title} (episode)`) ?? bareTexts.get(e.title) })) });
   }
 
   // Character -> species: read from each character's page, with data/characters.json taking precedence.
-  const castTitles = [...new Set(loaded.flatMap(({ list }) => list.flatMap((e) => (e.text ? castCharacters(e.text) : []))))];
+  const textsOf = (groups) => groups.flatMap(({ list }) => list.map((e) => e.text).filter(Boolean));
+  const unread = others.flatMap(({ list }) => list).filter((e) => !e.text).length;
+  if (unread) warnings.push(`${unread} episode pages of other series not read, so characters from them may be missed${OFFLINE ? '; run once without --offline' : ''}`);
+  const castTitles = charactersToLookUp(textsOf(loaded), textsOf([...loaded, ...others]));
   const looked = await characterSpeciesMap(castTitles.filter((t) => !(t in characters)), names, characters);
   const speciesOf = { ...Object.fromEntries(looked), ...characters };
   process.stderr.write(`characters: ${looked.size} of ${castTitles.length} cast pages are a tracked species\n`);
