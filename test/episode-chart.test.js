@@ -113,12 +113,28 @@ test('zooming and filtering keep the selection and the place on screen', () => {
   assert.deepStrictEqual(placeIn(from, to, at), at);
   assert.strictEqual(middle(to, at) - scrollFor(from, to, scroll, 360, at), 100);
   // With nothing selected in view, the episode in the middle stays there.
-  const x = scrollFor(from, to, 1000, 360, null) + 180;
-  assert.strictEqual(Math.floor((x - to.left) / to.cell), Math.floor((1180 - from.left) / from.cell));
+  const x = scrollFor(from, to, 1000, 360, null) + (from.left + 360) / 2;
+  assert.strictEqual(Math.floor((x - to.left) / to.cell), Math.floor((1000 + (from.left + 360) / 2 - from.left) / from.cell));
   assert.strictEqual(scrollFor(from, to, 0, 360, null), 0);
   const { series } = from.eps[at.col];
   const same = layoutChart(all, 'aired', { series }), other = layoutChart(all, 'aired', { series: series === 'TOS' ? 'TNG' : 'TOS' });
   assert.strictEqual(describe(same, placeIn(from, same, at)), describe(from, at));
   assert.strictEqual(placeIn(from, other, at), null);
   assert.strictEqual(scrollFor(from, other, scroll, 360, at), 0);
+});
+
+test('names every species in a strip of its own, apart from the plot', () => {
+  const c = chartOf('aired');
+  const [names, plot] = renderChart(c).split('<svg class="plot"');
+  for (const r of c.rows) {
+    assert.ok(names.includes(`>${r.name}</text>`), r.name);
+    assert.ok(!plot.includes(`>${r.name}</text>`), r.name);
+  }
+});
+
+test('an episode hidden behind the names does not count as on screen', () => {
+  const from = chartOf('aired'), to = chartOf('aired', { zoom: 2 });
+  // Scrolled so that episode 0 is under the names: the view keeps the episode in the middle, here the last, instead.
+  const x = boxOf(from, { row: 0, col: 0 }).x + from.cell / 2 - 10;
+  assert.strictEqual(scrollFor(from, to, x, 300, { row: 0, col: 0 }), scrollFor(from, to, x, 300, null));
 });

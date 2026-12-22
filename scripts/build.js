@@ -140,7 +140,10 @@ function renderPage(data) {
   .scroll svg { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
   svg .tap { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
   svg .tap.on .hit, svg .tap:focus-visible .hit { fill: var(--muted); fill-opacity: .25; }
-  .scroll svg.keys:focus { outline: 2px solid var(--fg); outline-offset: -2px; }
+  .scroll:has(.keys:focus) { outline: 2px solid var(--fg); outline-offset: 2px; }
+  .chart { display: flex; width: max-content; }
+  .chart svg { flex: none; }
+  .names { position: sticky; left: 0; z-index: 1; background: var(--bg); pointer-events: none; }
   .views { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
   .views button { font: inherit; font-size: 13px; padding: .35rem .8rem; border-radius: 999px; border: 1px solid var(--muted); background: none; color: var(--fg); cursor: pointer; }
   .views button[aria-selected="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
@@ -157,7 +160,7 @@ function renderPage(data) {
   svg .grid { stroke: var(--muted); stroke-opacity: .15; }
   footer { margin: 2rem 0 1rem; font-size: 12px; color: var(--muted); }
   footer a { color: inherit; }
-  #info { position: sticky; bottom: 0; margin: 1rem 0 0; padding: .75rem 1rem; border-radius: 8px; background: var(--band); color: var(--fg); min-height: 1.5em; max-height: 35vh; overflow-y: auto; box-shadow: 0 -2px 8px rgb(0 0 0 / .15); }
+  #info { position: sticky; bottom: 0; z-index: 2; margin: 1rem 0 0; padding: .75rem 1rem; border-radius: 8px; background: var(--band); color: var(--fg); min-height: 1.5em; max-height: 35vh; overflow-y: auto; box-shadow: 0 -2px 8px rgb(0 0 0 / .15); }
   @media (max-width: 600px) { body { padding: 1rem .5rem; } h1 { font-size: 1.3rem; } }
 </style>
 </head>
@@ -228,31 +231,43 @@ ${chartScript()}
     const now = drawn[order] = { ...shown, chart, at: null };
     box.innerHTML = EpisodeChart.renderChart(chart);
     box.scrollLeft = scroll;
-    const svg = box.firstChild, cursor = svg.querySelector('.cursor');
+    const svg = box.querySelector('.plot'), names = box.querySelector('.names');
+    const cursors = [names, svg].map((x) => x.querySelector('.cursor'));
+    let cursor;
     let at = null, near, pointer = false;
     // The outline, and starting on the first species, are for keyboard use only, not for a tap that focuses the chart.
     svg.addEventListener('pointerdown', () => { pointer = true; svg.classList.remove('keys'); });
     svg.addEventListener('blur', () => { pointer = false; });
     const select = (place) => {
       at = now.at = place;
-      cursor.setAttribute('visibility', at ? 'visible' : 'hidden');
+      for (const c of cursors) c.setAttribute('visibility', 'hidden');
       if (!at) return;
+      cursor = cursors[at.col === -1 ? 0 : 1];
+      cursor.setAttribute('visibility', 'visible');
       for (const [k, v] of Object.entries(EpisodeChart.boxOf(chart, at))) cursor.setAttribute(k, v);
       info.textContent = EpisodeChart.describe(chart, at);
     };
-    // Scrolls to the selection, clear of the details panel stuck to the bottom of the window.
+    // Scrolls sideways to the selected dot, clear of the names.
+    const revealDot = () => {
+      if (!at || at.col === -1) return;
+      const c = cursor.getBoundingClientRect(), left = names.getBoundingClientRect().right, right = box.getBoundingClientRect().right;
+      if (c.left < left) box.scrollLeft -= left - c.left + 40;
+      else if (c.right > right) box.scrollLeft += c.right - right + 40;
+    };
+    // Scrolls to the selection, also clear of the details panel stuck to the bottom of the window.
     const reveal = () => {
-      const c = cursor.getBoundingClientRect(), b = box.getBoundingClientRect(), bottom = info.getBoundingClientRect().top;
-      if (c.left < b.left) box.scrollLeft -= b.left - c.left + 40;
-      else if (c.right > b.right) box.scrollLeft += c.right - b.right + 40;
+      revealDot();
+      const c = cursor.getBoundingClientRect(), bottom = info.getBoundingClientRect().top;
       if (c.top < 0) scrollBy(0, c.top - 10);
       else if (c.bottom > bottom) scrollBy(0, c.bottom - bottom + 10);
     };
     const under = (e, snap) => {
       const r = svg.getBoundingClientRect(), scale = chart.width / r.width;
-      return EpisodeChart.locate(chart, (e.clientX - r.left) * scale, (e.clientY - r.top) * scale, snap * scale);
+      // Over the names, which stay put while the plot scrolls beneath them, measure from their own edge.
+      const n = names.getBoundingClientRect(), left = e.clientX < n.right ? n.left : r.left;
+      return EpisodeChart.locate(chart, (e.clientX - left) * scale, (e.clientY - r.top) * scale, snap * scale);
     };
-    svg.addEventListener('click', (e) => { select(under(e, EpisodeChart.SNAP)); near = at?.col; });
+    svg.addEventListener('click', (e) => { select(under(e, EpisodeChart.SNAP)); near = at?.col; revealDot(); });
     if (hover) svg.addEventListener('mousemove', (e) => { const p = under(e, 0); if (p && (p.row !== at?.row || p.col !== at?.col)) { select(p); near = p.col; } });
     svg.addEventListener('focus', () => { if (pointer) return; svg.classList.add('keys'); if (!at) { select({ row: 0, col: -1 }); near = -1; reveal(); } });
     svg.addEventListener('keydown', (e) => {
