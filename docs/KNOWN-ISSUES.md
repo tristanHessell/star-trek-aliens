@@ -29,7 +29,6 @@ Each character's species is read from their Memory Alpha page, so the hand-kept 
 - **Depends on Memory Alpha internals:** the fetcher relies on Memory Alpha's internal `Module:EpisodeData/{CP,N,Y,M,D}` pages and their Lua table layout, read with regular expressions. A change on the wiki's side would break it. If it returns much less than `data/episodes.json` has, the fetch fails and writes nothing, but a drop too small for that check (`scripts/lib/check-counts.js`) would go unnoticed. The unit tests use hand-written sample text, not real pages.
 - **"Seen" is read from the summary too:** a species linked in the Summary counts as seen. Summaries mostly describe what is on screen, but one that recounts a conversation about a species will count it as seen.
 - **Unchecked link forms:** species links such as `[[Klingon Empire]]` or `[[Romulan Star Empire]]` are not matched. That is deliberate (they're polities, not species), but it hasn't been checked against real pages.
-- **`--series` loses crossover characters:** a partial fetch looks up only characters in the fetched series' own cast lists. Refreshing just Prodigy drops Klingon from 2x04, because Worf is linked in its summary but is in other series' casts. The drops are too small for the check above, so do a full fetch before committing data.
 - **Not refreshed automatically:** the Pages workflow doesn't run the fetch, so `data/episodes.json` changes only when someone reruns it.
 
 ## 5. Usability

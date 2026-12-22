@@ -122,6 +122,13 @@ function castCharacters(wikitext) {
   return [...out];
 }
 
+// The character pages to look up for the wanted episodes: those they link to anywhere that are in the cast list of any
+// episode, of any series. Worf counts in a Prodigy summary because he is in the cast lists of other series.
+function charactersToLookUp(wantedTexts, allTexts) {
+  const linked = new Set(wantedTexts.flatMap((t) => [...linkTargets(t)]));
+  return [...new Set(allTexts.flatMap(castCharacters))].filter((c) => linked.has(c));
+}
+
 // Species (by aliens.json name) of a character page: every tracked species linked from its sidebar's species
 // field ("[[Vulcan]]/[[Human]] [[hybrid]]" is Vulcan) outside qualifiers in brackets, with `characters` mapping subspecies pages to species.
 // A page with no species field whose title starts with a species name ("Bajoran DS9 cmd officer 001") is that
@@ -195,4 +202,4 @@ function parseEpisodePage(wikitext, names, characters) {
   return { year: parseYear(sidebarFields(wikitext)), ...speciesIn(wikitext, names, characters) };
 }
 
-module.exports = { plain, sidebarFields, parseAirDate, parseYear, linkTargets, storySections, speciesNamed, castCharacters, characterSpecies, speciesLinked, speciesIn, parseLuaTable, episodeIndex, parseEpisodePage };
+module.exports = { plain, sidebarFields, parseAirDate, parseYear, linkTargets, storySections, speciesNamed, castCharacters, charactersToLookUp, characterSpecies, speciesLinked, speciesIn, parseLuaTable, episodeIndex, parseEpisodePage };
