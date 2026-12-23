@@ -1,0 +1,7 @@
+{{sidebar episode
+|<!-- See [[Memory Alpha:Projects/Episode data project]] -->
+|image             = Vexilon.jpg
+|caption           = Vexilon
+|writer            = [[Ben Waller]]
+|director          = [[Brandon Williams]]
+|date              = 58759.1}}

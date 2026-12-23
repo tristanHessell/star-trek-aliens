@@ -1,0 +1,40 @@
+{{sidebar episode
+|<!-- See [[Memory Alpha:Projects/Episode data project]] -->
+|image      = Picard kidnapped by the Borg.jpg
+|writer     = [[Michael Piller]]
+|director   = [[Cliff Bole]]
+|date       = 43989.1-43998.5 ([[2366]])
+|<!-- Arcs -->
+|arc        = The Best of Both Worlds
+|arc next   = The Best of Both Worlds, Part II (episode)
+|arc number = 1
+|arc count  = 3
+}}
+
+== Summary ==
+[…]
+[[Starfleet]] is currently unprepared for a potential [[Borg]] incursion, despite having [[Q Who (episode)|known]] for over a year that they are coming.
+[…]
+
+== Links and references ==
+=== Starring ===
+* [[Patrick Stewart]] as [[Capt.]] [[Jean-Luc Picard]]
+* [[Jonathan Frakes]] as [[Commander]] [[William T. Riker|William Riker]]
+
+=== Also starring ===
+* [[LeVar Burton]] as [[Lieutenant Commander|Lt. Cmdr.]] [[Geordi La Forge]]
+* [[Michael Dorn]] as [[Lieutenant]] [[Worf]]
+[…]
+
+=== Uncredited Co-Stars ===
+* [[Rachen Assapiomonwait]] as {{dis|Nelson|Starfleet}}
+[…]
+* [[Chris Doyle]] as [[Borg drones Locutus' cube 1|Borg drone]]
+[…]
+* [[Unknown performers]] as
+** [[Enterprise-D command male officer 004|Command officer]]
+[…]
+
+=== References ===
+[[Borg]]; [[Borg Collective]]; [[Borg cube]]
+[…]

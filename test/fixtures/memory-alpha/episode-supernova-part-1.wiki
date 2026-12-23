@@ -1,0 +1,39 @@
+{{sidebar episode
+|<!-- See [[Memory Alpha:Projects/Episode data project]] -->
+|image             = Living construct transmits to Federation fleet.jpg
+|writer            = [[Erin McNamara]]
+|director          = [[Andrew L. Schmidt]]
+|date              = 2384
+|podcast           = Prodigy "Supernova" Part 1
+}}
+
+== Summary ==
+[…]
+Gwyn sends out a [[distress call]] and successfully contacts a [[Klingon]] [[captain]] named [[Trij]], who agrees to render aid. Soon, other ships arrive, including a [[Petarian bulk freighter]], a [[Ferengi]] {{class|D'Kora}} Marauder, a [[Vulcan]] {{class|Suurok}} vessel, and a [[Gorn trading vessel]]
+[…]
+
+== Links and references ==
+=== Cast ===
+* [[Rylee Alazraqui]] as [[Rok-Tahk]]
+* [[Dee Bradley Baker]] as
+** [[Murf]]
+** [[Dauntless Bolian command ensign 001|Bridge Officer]]
+[…]
+
+=== Background characters ===
+* [[Dauntless Orion sciences ensign 001|Orion sciences ensign]]
+* Starfleet officers on attacking ship
+
+=== References ===
+"[[abandon ship]]"; "[[all hands]]"; [[Andorian]]
+[…]
+[[Klingon]]; [[Klingonese]]
+[…]
+[[Tellarite]]; [[Tellarite language]]
+[…]
+
+==== LCARS references ====
+[[Alera]]; [[Alpha Cygni system]]; [[analysis]]
+[…]
+[[Trill]]
+[…]

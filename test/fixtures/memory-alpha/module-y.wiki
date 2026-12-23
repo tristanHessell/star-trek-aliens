@@ -1,0 +1,7 @@
+return {
+	["Mudd's Women"] = 1966,
+	["Encounter at Farpoint"] = 1987,
+	["The Best of Both Worlds"] = 1990,
+	["The Best of Both Worlds, Part II"] = 1990,
+	["Mudd's Women-R"] = 2008,
+}

@@ -1,0 +1,5 @@
+{{sidebar individual
+[…]
+|species       = [[Cardassian]]-[[Bajoran]] [[hybrid]]
+|born          = [[2353]]
+[…]

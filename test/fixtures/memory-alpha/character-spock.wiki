@@ -1,0 +1,5 @@
+{{Sidebar individual
+[…]
+|species       = [[Vulcan]]/[[Human]] [[hybrid]]
+|affiliation   = [[United Federation of Planets]]
+[…]

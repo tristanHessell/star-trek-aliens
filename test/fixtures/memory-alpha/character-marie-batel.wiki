@@ -1,0 +1,5 @@
+{{sidebar individual
+[…]
+|species       = [[Human]] (later [[hybrid]]ized with [[Gorn]])
+|affiliation   = [[Federation]] [[Starfleet]]<br>[[Judge Advocate General's Office]]
+[…]

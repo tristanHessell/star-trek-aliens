@@ -1,0 +1,7 @@
+return {
+	["Mudd's Women"] = 13,
+	["Encounter at Farpoint"] = 28,
+	["The Best of Both Worlds"] = 18,
+	["The Best of Both Worlds, Part II"] = 24,
+	["Mudd's Women-R"] = 26,
+}

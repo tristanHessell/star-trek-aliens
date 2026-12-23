@@ -1,0 +1,6 @@
+return {
+	["Mudd's Women"] = "1x03",
+	["Encounter at Farpoint"] = "1x01/02",
+	["The Best of Both Worlds"] = "3x26",
+	["The Best of Both Worlds, Part II"] = "4x01",
+}
