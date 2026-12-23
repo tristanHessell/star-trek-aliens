@@ -1,0 +1,38 @@
+{{sidebar episode
+|<!-- See [[Memory Alpha:Projects/Episode data project]] -->
+|image             = Hansen (Commander).jpg
+|writer            = [[Paul Schneider]]
+|director          = [[Vincent McEveety]]
+|date              = 1709.2-1709.6 ([[2266]])
+}}
+
+== Summary ==
+=== Teaser ===
+[[Captain]] [[James T. Kirk]] is officiating at a [[wedding]] between two crew members, [[Angela Martine]] and [[Robert Tomlinson]]
+[…]
+
+== Links and references ==
+=== Starring ===
+* [[William Shatner]] as Capt. [[James T. Kirk|Kirk]]
+
+=== Also starring ===
+* [[Leonard Nimoy]] as Mr. [[Spock]]
+* [[Mark Lenard]] as a [[Romulan 23rd commander 001|Romulan Commander]]
+
+=== Co-starring ===
+* [[Paul Comi]] as {{dis|Stiles|Lieutenant}}
+* [[Lawrence Montaigne]] as [[Decius]]
+[…]
+
+=== Uncredited co-stars ===
+* [[John Arndt]] as [[Fields]]
+* [[William Blackburn]] as [[Hadley]]
+[…]
+* [[Unknown actor]]s as
+** [[Bobby]]
+** {{dis|Lewis|Enterprise}}
+[…]
+
+=== References ===
+[[Romulan Star Empire]]; [[Romulan]]s; [[Romulan Bird-of-Prey]]; [[Romulan Neutral Zone]]
+[…]

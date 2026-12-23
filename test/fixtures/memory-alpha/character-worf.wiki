@@ -1,0 +1,5 @@
+{{sidebar individual
+[…]
+|species       = [[Klingon]]
+|affiliation   = [[Federation]] [[Starfleet]]<br>[[House of Mogh]]<br>[[Klingon Empire]]<br>[[Klingon Defense Force]]<br>[[House of Martok]]<br>[[Deep Space 9]]<br>[[Federation Alliance]]<br>[[Starfleet Intelligence]]
+[…]

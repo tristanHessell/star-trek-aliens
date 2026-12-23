@@ -1,0 +1,10 @@
+return {
+	TOS = {
+		"Mudd's Women",
+	},
+	TNG = {
+		"Encounter at Farpoint",
+		"The Best of Both Worlds",
+		"The Best of Both Worlds, Part II",
+	},
+}

@@ -1,0 +1,5 @@
+{{sidebar individual
+[…]
+|species     = [[Borg]] {{small|(formerly [[Human]])}}
+|affiliation = [[Borg Collective]]
+[…]

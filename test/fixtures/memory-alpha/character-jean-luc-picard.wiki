@@ -1,0 +1,5 @@
+{{sidebar individual
+[…]
+|species       = [[Human]] {{small|(with residual [[Borg]] DNA; until [[2399]])}}<br>[[Golem]] {{small|(2399 onward)}}
+|affiliation   = [[Federation]] [[Starfleet]]
+[…]

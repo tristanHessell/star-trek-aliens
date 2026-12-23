@@ -1,0 +1,34 @@
+{{sidebar episode
+|<!-- See [[Memory Alpha:Projects/Episode data project]] -->
+|image             = Dominos.jpg
+|writer            = [[Keith Sweet II]]
+|teleplay          = 
+|story             = 
+|director          = [[Ben Hibon]]
+|date              = 112152.1 ([[2436]])
+|other date        = [[2384]]
+|podcast           = Prodigy "Temporal Mechanics 101"
+}}
+
+== Summary ==
+=== Act One ===
+[…]
+Maj'el explains that while studying on ''Voyager'', she came across a mission log where [[Lieutenant]] [[Worf]] was able to [[Parallels (episode)|jump between quantum timelines]] by generating an [[inverse warp field]] siphoned from a temporal anomaly.
+[…]
+
+== Links and references ==
+=== Cast ===
+* [[Rylee Alazraqui]] as [[Rok-Tahk]]
+* [[Dee Bradley Baker]] as
+** [[Murf]]
+** Vau N'akat Scientist
+* [[Brett Gray]] as [[Dal R'El]]
+[…]
+* [[John Noble]] as
+** [[Ilthuran]]
+** The Diviner
+[…]
+
+=== References ===
+[[Q Continuum]]; [[quantum reality]]
+[…]

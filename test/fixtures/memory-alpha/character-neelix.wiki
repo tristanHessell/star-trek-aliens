@@ -1,0 +1,5 @@
+{{sidebar individual
+[…]
+|species       = ⅞ [[Talaxian]]<br>⅛ [[Mylean]]
+|affiliation   = [[Federation]] [[Starfleet]]<br>[[Talaxian asteroid colony]]
+[…]

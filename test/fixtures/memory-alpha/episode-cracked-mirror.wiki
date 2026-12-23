@@ -1,0 +1,37 @@
+{{sidebar episode
+|<!-- See [[Memory Alpha:Projects/Episode data project]] -->
+|image             = USS Voyager-A, circa 2384.png
+|writer            = [[Erin McNamara]]
+|teleplay          = 
+|story             = 
+|director          = [[Ruolin Li]]
+|date              = 
+|other date        = 
+|podcast           = Prodigy "Cracked Mirror"
+|<!-- Arcs -->
+|arc               = [[Mirror universe]]
+|arc prev          = The Emperor's New Cloak (episode)
+|arc next          = 
+|arc number        = 14
+|arc count         = 14
+|arc2              = 
+|arc2 prev         = 
+|arc2 next         = 
+|arc2 number       = 
+|arc2 count        = 
+|arc3              = 
+|arc3 prev         = 
+|arc3 next         = 
+|arc3 number       = 
+|arc3 count        = 
+|arc4              = 
+|arc4 prev         = 
+|arc4 next         = 
+|arc4 number       = 
+|arc4 count        = 
+|arc5              = 
+|arc5 prev         = 
+|arc5 next         = 
+|arc5 number       = 
+|arc5 count        = 
+}}
