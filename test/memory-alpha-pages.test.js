@@ -43,7 +43,7 @@ test('real episode pages: species seen and mentioned', () => {
 });
 
 test('real episode pages: characters in the cast lists, not the actors', () => {
-  assert.deepStrictEqual(castCharacters(page('episode-balance-of-terror')), ['James T. Kirk', 'Spock', 'Romulan 23rd commander 001', 'Decius', 'Fields', 'Hadley', 'Bobby']);
+  assert.deepStrictEqual(castCharacters(page('episode-balance-of-terror')), ['James T. Kirk', 'Spock', 'Romulan 23rd commander 001', 'Stiles (Lieutenant)', 'Decius', 'Fields', 'Hadley', 'Bobby', 'Lewis (Enterprise)']);
   assert.deepStrictEqual(castCharacters(page('episode-supernova-part-1')), ['Rok-Tahk', 'Murf', 'Dauntless Bolian command ensign 001', 'Dauntless Orion sciences ensign 001']);
 });
 
@@ -51,11 +51,6 @@ test('real episode pages: finds a crossover character in another series\' cast l
   const [prodigy, tng] = ['temporal-mechanics-101', 'the-best-of-both-worlds'].map((n) => page(`episode-${n}`));
   assert.ok(!castCharacters(prodigy).includes('Worf'));
   assert.ok(charactersToLookUp([prodigy], [prodigy, tng]).includes('Worf'));
-});
-
-// Known gap: {{dis|Stiles|Lieutenant}} is how Memory Alpha links to "Stiles (Lieutenant)". See docs/KNOWN-ISSUES.md.
-test('real episode pages: characters linked with the {{dis}} template', { todo: 'the parser reads only [[links]]' }, () => {
-  assert.ok(castCharacters(page('episode-balance-of-terror')).includes('Stiles (Lieutenant)'));
 });
 
 test('real data modules: episode list, codes and air dates', () => {

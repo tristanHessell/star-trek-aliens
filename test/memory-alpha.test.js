@@ -127,3 +127,10 @@ test('looks up crossover characters from the cast lists of other series', () => 
   assert.deepStrictEqual(charactersToLookUp([prodigy], [prodigy, tng]), ["Dal R'El", 'Worf']);
   assert.deepStrictEqual(charactersToLookUp([prodigy, tng], [prodigy, tng]), ["Dal R'El", 'Worf', 'Data']);
 });
+
+const { linkTargets } = require('../scripts/lib/memory-alpha');
+
+test('reads links written with the dis template', () => {
+  const text = '{{dis|Lewis|Enterprise}}, {{Dis|USS Enterprise|NCC-1701-D|Enterprise}}, {{ dis | trill | species }}, {{class|Miranda}}, [[Spock#Early life|him]]';
+  assert.deepStrictEqual([...linkTargets(text)], ['Lewis (Enterprise)', 'USS Enterprise (NCC-1701-D)', 'Trill (species)', 'Spock']);
+});

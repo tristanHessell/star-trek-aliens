@@ -69,10 +69,12 @@ function parseYear(fields) {
   return null;
 }
 
-// Every link target on the page, without anchors, first letter upper-cased like MediaWiki does.
+// Every link target on the page, without anchors, first letter upper-cased like MediaWiki does. {{dis|Stiles|Lieutenant}}
+// is a link to "Stiles (Lieutenant)"; a third part, if any, is only the text to show.
 function linkTargets(wikitext) {
   const out = new Set();
-  for (const m of wikitext.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)) {
+  const text = wikitext.replace(/\{\{\s*dis\s*\|([^{}|]+)\|([^{}|]+)(?:\|[^{}]*)?\}\}/gi, (_, name, which) => `[[${name.trim()} (${which.trim()})]]`);
+  for (const m of text.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)) {
     const t = m[1].trim().replace(/_/g, ' ');
     out.add(t.charAt(0).toUpperCase() + t.slice(1));
   }
