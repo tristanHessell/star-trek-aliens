@@ -1,0 +1,82 @@
+name: Refresh data
+
+# Fetches every episode from Memory Alpha again and opens a pull request if data/episodes.json changed.
+# Opening it needs "Allow GitHub Actions to create and approve pull requests" (Settings > Actions > General).
+
+on:
+  schedule:
+    - cron: '17 19 * * 0' # Sundays 19:17 UTC, early Monday in eastern Australia
+  workflow_dispatch:
+  # A trial run, without a pull request at the end, when this file changes.
+  pull_request:
+    paths: [.github/workflows/refresh-data.yml]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: refresh-data-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+
+jobs:
+  refresh:
+    name: refresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BRANCH: automation/refresh-data
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # A run started by hand could name another branch; the data always starts from main.
+          ref: ${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # No npm ci: the scripts and tests have no dependencies. The cache starts empty, so every page is current.
+      - name: Fetch
+        run: npm run fetch
+      - name: Compare
+        id: compare
+        run: |
+          git show HEAD:data/episodes.json > "$RUNNER_TEMP/before.json"
+          node scripts/summarise-changes.js "$RUNNER_TEMP/before.json" data/episodes.json > "$RUNNER_TEMP/changes.md"
+          cat "$RUNNER_TEMP/changes.md" >> "$GITHUB_STEP_SUMMARY"
+          if git diff --quiet -- data/episodes.json; then echo "changed=false"; else echo "changed=true"; fi >> "$GITHUB_OUTPUT"
+      # Pull requests opened with the workflow's own token don't start CI, so test here.
+      - name: Test and build
+        run: |
+          npm test
+          npm run build
+      - name: Open or update the pull request
+        if: steps.compare.outputs.changed == 'true' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bot='41898282+github-actions[bot]@users.noreply.github.com'
+          if git fetch origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" 2>/dev/null \
+            && git log --no-merges --format=%ae "HEAD..origin/$BRANCH" | grep -vxF "$bot" > /dev/null; then
+            echo "::error::$BRANCH has commits that this workflow didn't make, so it was left alone. Merge or delete that branch, then run this again."
+            exit 1
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email "$bot"
+          title='chore(data): refresh episodes from Memory Alpha'
+          git checkout -B "$BRANCH"
+          git add data/episodes.json
+          git commit -m "$title"
+          git push --force origin "$BRANCH"
+          {
+            echo 'A fresh fetch from Memory Alpha changed `data/episodes.json`. The tests and the build pass with it.'
+            echo
+            cat "$RUNNER_TEMP/changes.md"
+            echo "Opened by the [Refresh data workflow]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). CI doesn't start by itself on this pull request."
+          } > "$RUNNER_TEMP/body.md"
+          number=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --body-file "$RUNNER_TEMP/body.md"
+          elif ! gh pr create --head "$BRANCH" --base main --title "$title" --body-file "$RUNNER_TEMP/body.md"; then
+            echo "::error::The new data is on $BRANCH, but the pull request couldn't be opened. Check that Settings > Actions > General allows GitHub Actions to create pull requests."
+            exit 1
+          fi
