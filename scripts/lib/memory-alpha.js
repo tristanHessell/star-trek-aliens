@@ -106,6 +106,12 @@ function speciesNamed(title, names) {
   return names.filter((n) => [n, `${n}s`, `${n} (species)`, `${n}s (species)`].includes(title));
 }
 
+// Species (by aliens.json name) that a title names as a whole word: "Cerritos Andorian ops ensign 001" is Andorian, and
+// "Unnamed Klingons (24th century)" Klingon, but "Q'mau" is not Q.
+function speciesInTitle(title, names) {
+  return names.filter((n) => new RegExp(`(^|[\\s(-])${n}s?(?=$|[\\s)-])`).test(title));
+}
+
 // Character pages linked from an episode's cast lists: links after "as" ("[[Actor]] as [[Character]]"), on
 // sub-lines under an actor ("** [[Character]]"), and in Background characters lists. Actor links are left out.
 function castCharacters(wikitext) {
@@ -133,9 +139,10 @@ function charactersToLookUp(wantedTexts, allTexts) {
 
 // Species (by aliens.json name) of a character page: every tracked species linked from its sidebar's species
 // field ("[[Vulcan]]/[[Human]] [[hybrid]]" is Vulcan) outside qualifiers in brackets, with `characters` mapping subspecies pages to species.
-// A page with no species field whose title starts with a species name ("Bajoran DS9 cmd officer 001") is that
-// species. Returns null when the page says nothing about species.
-function characterSpecies(title, wikitext, names, characters = {}) {
+// Links to unnamed characters ("Klingon 24th criminal 001") lead to a shared page with no species field ("Unnamed Klingons
+// (24th century)"). They are the species named in the link, or else in the title of an "Unnamed …" page. Returns null
+// when none of these gives a species.
+function characterSpecies(title, wikitext, names, characters = {}, link = title) {
   const field = wikitext.match(/^\s*\|\s*species\s*=(.*)$/m);
   if (field) {
     // Qualifiers don't count: "[[Human]] {{small|(with residual [[Borg]] DNA)}}", "(later hybridized with [[Gorn]])".
@@ -148,9 +155,10 @@ function characterSpecies(title, wikitext, names, characters = {}) {
     }
     return names.filter((n) => found.has(n));
   }
-  const first = title.split(/[ _]/)[0];
-  const byTitle = names.filter((n) => n === first);
-  return byTitle.length ? byTitle : null;
+  const byLink = speciesInTitle(link, names);
+  if (byLink.length) return byLink;
+  const byPage = title.startsWith('Unnamed ') ? speciesInTitle(title, names) : [];
+  return byPage.length ? byPage : null;
 }
 
 // Species (by aliens.json name) on a set of link targets: the species page itself ("Klingon", "Klingons",
