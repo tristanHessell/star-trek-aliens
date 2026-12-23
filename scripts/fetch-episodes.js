@@ -8,7 +8,7 @@
 //
 // Episode lists, codes and air dates come from Memory Alpha's EpisodeData modules; the in-universe year comes
 // from each episode page's infobox, and species from its links: Summary and cast lists for seen, References for mentioned.
-// Raw wikitext is cached in .cache/memory-alpha/ so re-runs are cheap and polite to the wiki.
+// Every fetch downloads the current pages. A copy is kept in .cache/ for --offline, which is the only thing that reads it.
 // Behind an HTTPS proxy, Node's fetch needs --use-env-proxy (Node >= 22.21 or >= 24.5); `npm run fetch` passes it.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -52,10 +52,9 @@ async function api(params, attempt = 1) {
 const SPECIES_CACHE = path.join(ROOT, '.cache/character-species.json');
 async function characterSpeciesMap(titles, names, characters) {
   const cache = fs.existsSync(SPECIES_CACHE) ? JSON.parse(fs.readFileSync(SPECIES_CACHE, 'utf8')) : {};
-  const missing = titles.filter((t) => !(t in cache));
-  if (!OFFLINE && missing.length) process.stderr.write(`characters: reading ${missing.length} pages\n`);
-  for (let i = 0; !OFFLINE && i < missing.length; i += 50) {
-    const batch = missing.slice(i, i + 50);
+  if (!OFFLINE && titles.length) process.stderr.write(`characters: reading ${titles.length} pages\n`);
+  for (let i = 0; !OFFLINE && i < titles.length; i += 50) {
+    const batch = titles.slice(i, i + 50);
     const data = await api({ action: 'query', prop: 'revisions', rvprop: 'content', rvslots: 'main', redirects: '1', titles: batch.join('|') });
     const hop = new Map([...(data.query.normalized || []), ...(data.query.redirects || [])].map((r) => [r.from, r.to]));
     const text = new Map(data.query.pages.filter((p) => p.revisions).map((p) => [p.title, p.revisions[0].slots.main.content]));
@@ -64,7 +63,7 @@ async function characterSpeciesMap(titles, names, characters) {
       for (let n = 0; n < 5 && hop.has(final); n++) final = hop.get(final);
       cache[t] = text.has(final) ? characterSpecies(final, text.get(final), names, characters) : null;
     }
-    if ((i / 50) % 20 === 19) process.stderr.write(`  ${Math.min(i + 50, missing.length)}/${missing.length}\n`);
+    if ((i / 50) % 20 === 19) process.stderr.write(`  ${Math.min(i + 50, titles.length)}/${titles.length}\n`);
     fs.mkdirSync(path.dirname(SPECIES_CACHE), { recursive: true });
     fs.writeFileSync(SPECIES_CACHE, JSON.stringify(cache));
     await sleep(500);
@@ -77,26 +76,24 @@ const cacheFile = (title) => path.join(CACHE, `${encodeURIComponent(title)}.wiki
 // Wikitext for each title (Map title -> text), following redirects; titles with no page are left out.
 async function pages(titles) {
   const out = new Map();
-  const missing = [];
-  for (const t of titles) {
-    if (fs.existsSync(cacheFile(t))) out.set(t, fs.readFileSync(cacheFile(t), 'utf8'));
-    else missing.push(t);
+  if (OFFLINE) {
+    for (const t of titles) if (fs.existsSync(cacheFile(t))) out.set(t, fs.readFileSync(cacheFile(t), 'utf8'));
+    return out;
   }
-  if (OFFLINE || !missing.length) return out;
   fs.mkdirSync(CACHE, { recursive: true });
-  for (let i = 0; i < missing.length; i += 50) {
-    const batch = missing.slice(i, i + 50);
+  for (let i = 0; i < titles.length; i += 50) {
+    const batch = titles.slice(i, i + 50);
     const data = await api({ action: 'query', prop: 'revisions', rvprop: 'content', rvslots: 'main', redirects: '1', titles: batch.join('|') });
     const hop = new Map([...(data.query.normalized || []), ...(data.query.redirects || [])].map((r) => [r.from, r.to]));
     const text = new Map(data.query.pages.filter((p) => p.revisions).map((p) => [p.title, p.revisions[0].slots.main.content]));
     for (const t of batch) {
       let final = t;
       for (let n = 0; n < 5 && hop.has(final); n++) final = hop.get(final);
-      if (!text.has(final)) continue;
+      if (!text.has(final)) { fs.rmSync(cacheFile(t), { force: true }); continue; }
       fs.writeFileSync(cacheFile(t), text.get(final));
       out.set(t, text.get(final));
     }
-    if (missing.length > 50) process.stderr.write(`  fetched ${Math.min(i + 50, missing.length)}/${missing.length}\n`);
+    if (titles.length > 50) process.stderr.write(`  fetched ${Math.min(i + 50, titles.length)}/${titles.length}\n`);
     await sleep(500);
   }
   return out;
@@ -111,7 +108,6 @@ async function main() {
   const wanted = opt('--series') ? opt('--series').split(',') : series.map((s) => s.id);
   const outFile = path.resolve(ROOT, opt('--out') || 'data/episodes.json');
 
-  if (!OFFLINE) for (const k of ['CP', 'N', 'Y', 'M', 'D']) fs.rmSync(cacheFile(`Module:EpisodeData/${k}`), { force: true });
   const mods = await pages(['CP', 'N', 'Y', 'M', 'D'].map((k) => `Module:EpisodeData/${k}`));
   const tables = Object.fromEntries([...mods].map(([t, src]) => [t.split('/').pop(), parseLuaTable(src)]));
   if (Object.keys(tables).length < 5) throw new Error('Could not load Module:EpisodeData/{CP,N,Y,M,D}' + (OFFLINE ? '; run without --offline first' : ''));

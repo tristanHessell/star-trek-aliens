@@ -30,7 +30,6 @@ Each character's species is read from their Memory Alpha page, so the hand-kept 
 - **"Seen" is read from the summary too:** a species linked in the Summary counts as seen. Summaries mostly describe what is on screen, but one that recounts a conversation about a species will count it as seen.
 - **Unchecked link forms:** species links such as `[[Klingon Empire]]` or `[[Romulan Star Empire]]` are not matched. That is deliberate (they're polities, not species), but it hasn't been checked against real pages.
 - **Weekly refresh can stop:** GitHub switches off scheduled workflows in public repositories after 60 days without activity. If the "Refresh data" workflow stops running, turn it back on in the Actions tab.
-- **Local fetches reuse old pages:** pages already in `.cache/` aren't downloaded again, so wiki edits are missed until `.cache/` is deleted. The weekly refresh starts with an empty cache.
 
 ## 5. Usability
 
