@@ -1,9 +1,9 @@
 {
-  "_note": "Overrides for scripts/fetch-episodes.js, which reads each character's species from their Memory Alpha page (the sidebar's species field; brackets such as \"(with residual Borg DNA)\" are ignored), or for unnamed characters from the species named in the link. List a page here, by its title, only when that gives the wrong answer: a species name, a list of them for mixed heritage, or [] for none. Subspecies pages map to their species too. \"Number One\" is Una Chin-Riley's page, but TNG summaries link it for Riker. Computer voices, skeletons and a monster in a children's story are not that species.",
+  "_note": "Overrides for scripts/fetch-episodes.js, which reads each character's species from their Memory Alpha page (the sidebar's species field; brackets such as \"(with residual Borg DNA)\" are ignored), or for unnamed characters from the species named in the link. List a page here, by its title, only when that gives the wrong answer: a species name, a list of them for mixed heritage, or [] for none. Subspecies pages map to their species too. \"Number One\" is Una Chin-Riley's page, but TNG summaries link it for Riker. Computer voices, skeletons and a monster in a children's story are not that species, and nor is the human audience Q shows in TOS.",
   "characters": {
     "Adira Tal": "Trill", "Hugh": "Borg", "Q": "Q",
     "Number One": [],
-    "Bajoran Antares transport 001": [], "Cardassian Computer Voice": [], "Fictional Kelpien monster": [], "Borg 2373 skeleton 001": [], "Gorn skeleton 002": [],
+    "Bajoran Antares transport 001": [], "Cardassian Computer Voice": [], "Fictional Kelpien monster": [], "Borg 2373 skeleton 001": [], "Gorn skeleton 002": [], "Human 23rd century Q audience": [],
     "Xindi-Reptilian": "Xindi", "Xindi-Arboreal": "Xindi", "Xindi-Primate": "Xindi", "Xindi-Insectoid": "Xindi", "Xindi-Aquatic": "Xindi"
   }
 }
