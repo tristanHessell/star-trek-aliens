@@ -113,6 +113,18 @@ test("reads a character's species from their page, ignoring qualifiers in bracke
   assert.strictEqual(characterSpecies('Ayala', 'No sidebar.', names), null);
 });
 
+test('reads the species of unnamed characters from the link, or the shared page it leads to', () => {
+  const names = ['Vulcan', 'Klingon', 'Andorian', 'Bajoran', 'Xindi', 'Q'];
+  const via = (link, title, text = 'A list with no sidebar.') => characterSpecies(title, text, names, {}, link);
+  assert.deepStrictEqual(via('Klingon 24th criminal 001', 'Unnamed Klingons (24th century)'), ['Klingon']);
+  assert.deepStrictEqual(via('Cerritos Andorian ops ensign 001', 'Unnamed USS Cerritos operations personnel'), ['Andorian']);
+  assert.deepStrictEqual(via('Xindi-Insectoid delegate 1', 'Unnamed Xindi-Insectoids'), ['Xindi']);
+  assert.deepStrictEqual(via("Bareil's aide 001", 'Unnamed Bajorans'), ['Bajoran']);
+  assert.strictEqual(via('Brikar ensign 001', 'Unnamed USS Dauntless personnel'), null);
+  assert.strictEqual(via("Q'mau", "Q'mau"), null);
+  assert.deepStrictEqual(via('Vulcan impostor', 'Someone', '{{sidebar individual\n| species = [[Klingon]]\n}}'), ['Klingon'], 'a species field comes first');
+});
+
 test('counts a character of mixed heritage as each species', () => {
   const r = speciesIn('== Summary ==\n[[Tora Ziyal]] smiles.', ['Bajoran', 'Cardassian'], { 'Tora Ziyal': ['Cardassian', 'Bajoran'] });
   assert.deepStrictEqual(r, { aliens: ['Bajoran', 'Cardassian'], mentioned: [] });

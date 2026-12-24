@@ -61,7 +61,7 @@ async function characterSpeciesMap(titles, names, characters) {
     for (const t of batch) {
       let final = t;
       for (let n = 0; n < 5 && hop.has(final); n++) final = hop.get(final);
-      cache[t] = text.has(final) ? characterSpecies(final, text.get(final), names, characters) : null;
+      cache[t] = characterSpecies(final, text.get(final) ?? '', names, characters, t);
     }
     if ((i / 50) % 20 === 19) process.stderr.write(`  ${Math.min(i + 50, titles.length)}/${titles.length}\n`);
     fs.mkdirSync(path.dirname(SPECIES_CACHE), { recursive: true });
