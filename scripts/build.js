@@ -150,8 +150,8 @@ function renderPage(data) {
   .note { font-size: 13px; }
   .tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; margin-bottom: 1rem; font-size: 13px; color: var(--muted); }
   .tools[hidden] { display: none; }
-  .tools > * { display: flex; align-items: center; gap: .5rem; }
-  .tools button, .tools select { font: inherit; min-height: 36px; padding: .35rem .8rem; border-radius: 8px; border: 1px solid var(--muted); background: var(--bg); color: var(--fg); cursor: pointer; }
+  .tools > * { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .tools button { font: inherit; min-height: 36px; padding: .35rem .8rem; border-radius: 8px; border: 1px solid var(--muted); background: var(--bg); color: var(--fg); cursor: pointer; }
   .tools button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
   .scroll { overflow-x: auto; }
   .scroll svg { width: auto; max-width: none; }
@@ -176,7 +176,7 @@ function renderPage(data) {
 <div class="legend">${legend}</div>
 <div class="tools" hidden>
   <div role="group" aria-label="Zoom">Zoom ${ZOOMS.map((z, i) => `<button type="button" data-zoom="${i}" aria-pressed="${i === 0}">${z.label}</button>`).join('')}</div>
-  <label>Series <select autocomplete="off"><option value="">All series</option>${data.series.filter((s) => data.episodes.some((e) => e.series === s.id)).map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></label>
+  <div role="group" aria-label="Series">Series <button type="button" data-series="" aria-pressed="true">All</button>${data.series.filter((s) => data.episodes.some((e) => e.series === s.id)).map((s) => `<button type="button" data-series="${esc(s.id)}" aria-pressed="false" aria-label="${esc(`${s.id}: ${s.name}`)}" title="${esc(s.name)}">${esc(s.id)}</button>`).join('')}</div>
 </div>
 <section class="view" data-view="series">
 <p class="note">Bigger dots mean a bigger role, worked out from the episodes a species is seen in: occasional (1–2 episodes), recurring (3 or more), or central (at least half the series' episodes, or a main-cast character). A hollow ring means the species is only mentioned in that series: named in dialogue or shown on a display, never seen.</p>
@@ -210,21 +210,27 @@ ${chartScript()}
   const show = (g) => { if (on) on.classList.remove('on'); on = g; if (!g) return; g.classList.add('on'); info.textContent = g.dataset.tip; };
   const hover = matchMedia('(hover: hover)').matches;
   let episodes;
-  const shown = { zoom: 0, series: '' }, drawn = {};
+  const shown = { zoom: 0, series: [] }, drawn = {};
   const tools = document.querySelector('.tools');
   const openChart = () => document.querySelector('.view:not([hidden]) [data-chart]');
   tools.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    tools.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
-    shown.zoom = +b.dataset.zoom; drawChart(openChart());
+    if (b.dataset.zoom) shown.zoom = +b.dataset.zoom;
+    else {
+      // Each series button adds or removes its series. With none left, all are shown, as with the All button.
+      const id = b.dataset.series;
+      shown.series = !id ? [] : shown.series.includes(id) ? shown.series.filter((s) => s !== id) : [...shown.series, id];
+    }
+    tools.querySelectorAll('[data-zoom]').forEach((x) => x.setAttribute('aria-pressed', +x.dataset.zoom === shown.zoom));
+    tools.querySelectorAll('[data-series]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.series ? shown.series.includes(x.dataset.series) : !shown.series.length));
+    drawChart(openChart());
   });
-  tools.querySelector('select').addEventListener('change', (e) => { shown.series = e.target.value; drawChart(openChart()); });
-  // Draws an episode chart when its tab is opened, unless it is already drawn at this zoom and for this series.
+  // Draws an episode chart when its tab is opened, unless it is already drawn at this zoom and for these series.
   function drawChart(box) {
     tools.hidden = !box;
     if (!box) return;
     const order = box.dataset.chart, was = drawn[order];
-    if (was && was.zoom === shown.zoom && was.series === shown.series) return;
+    if (was && was.zoom === shown.zoom && String(was.series) === String(shown.series)) return;
     episodes ??= EpisodeChart.unpackEpisodes(JSON.parse(document.getElementById('episodes').textContent));
     const chart = EpisodeChart.layoutChart(episodes, order, shown);
     const scroll = was ? EpisodeChart.scrollFor(was.chart, chart, box.scrollLeft, box.clientWidth, was.at) : 0;

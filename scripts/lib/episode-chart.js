@@ -44,9 +44,9 @@ const ZOOMS = [{ label: 'Small', cell: 5, dot: 2.4 }, { label: 'Medium', cell: 1
 // How far, in px, a tap can be from a dot and still pick it. Twice this is about the size of a fingertip.
 const SNAP = 22;
 
-// Everything needed to draw a chart, of all series or just one, and look things up in it. rows[].marks maps an episode's column to 'seen' or 'mentioned'.
-function layoutChart({ aliens, episodes }, order, { zoom = 0, series = '' } = {}) {
-  const eps = orderEpisodes(series ? episodes.filter((e) => e.series === series) : episodes, order);
+// Everything needed to draw a chart, of the given series or of all if none are given, and look things up in it. rows[].marks maps an episode's column to 'seen' or 'mentioned'.
+function layoutChart({ aliens, episodes }, order, { zoom = 0, series = [] } = {}) {
+  const eps = orderEpisodes(series.length ? episodes.filter((e) => series.includes(e.series)) : episodes, order);
   const marksOf = new Map(aliens.map((a) => [a.name, new Map()]));
   eps.forEach((e, i) => {
     for (const n of e.mentioned) marksOf.get(n).set(i, 'mentioned');
@@ -76,6 +76,7 @@ function circles(xs, y, r) {
 function renderChart(c) {
   const { eps, rows, cell, row, left, top, header, dot, plot, width, height } = c;
   const right = left + plot;
+  const which = c.series.length ? [...new Set(eps.map((e) => e.seriesName))].join(', ') : 'Star Trek';
   const labels = [], bands = [], ticks = [], tick = cell > 5 ? 2 : 1;
   // Shade every other run of consecutive episodes from one series, and label the runs and changes of year.
   let shade = false, lastMark, seriesEnd = -Infinity, markEnd = -Infinity;
@@ -107,7 +108,7 @@ function renderChart(c) {
   const names = rows.map((r, i) => `<text class="row" x="${left - 10}" y="${top + i * row + row / 2}" text-anchor="end" dominant-baseline="middle">${esc(r.name)}</text>`);
   return `<div class="chart"><svg class="names" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${left} ${height}" width="${left}" style="margin-right:-${left}px" aria-hidden="true">`
     + `<rect class="cursor" visibility="hidden"/>${names.join('')}</svg>`
-    + `<svg class="plot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" tabindex="0" role="application" aria-label="Alien species by ${c.series ? esc(eps[0].seriesName) : 'Star Trek'} episode, ordered ${ORDERS[c.order].label}. Use the arrow keys to move between species and episodes.">`
+    + `<svg class="plot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" tabindex="0" role="application" aria-label="Alien species by ${esc(which)} episode, ordered ${ORDERS[c.order].label}. Use the arrow keys to move between species and episodes.">`
     + `<path class="band" d="${bands.join('')}"/><rect class="cursor" visibility="hidden"/><path class="tick" d="${ticks.join('')}"/><path class="grid" d="${grid}"/>`
     + `${labels.join('')}${lines.join('')}</svg></div>`;
 }

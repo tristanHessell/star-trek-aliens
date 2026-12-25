@@ -96,12 +96,20 @@ test('filters to one series, dropping species not in it', () => {
   const all = unpackEpisodes(packEpisodes(data, COLOURS));
   for (const s of data.series) {
     const eps = data.episodes.filter((e) => e.series === s.id);
-    const c = layoutChart(all, 'universe', { series: s.id });
+    const c = layoutChart(all, 'universe', { series: [s.id] });
     assert.strictEqual(c.eps.length, eps.length);
     const species = new Set(eps.flatMap((e) => [...e.aliens, ...(e.mentioned || [])]));
     assert.deepStrictEqual(c.rows.map((r) => r.name).sort(), [...species].sort());
     assert.ok(renderChart(c).includes(`>${s.id}</text>`), `${s.id} is labelled`);
   }
+});
+
+test('filters to any number of series, in episode order', () => {
+  const all = unpackEpisodes(packEpisodes(loadData(), COLOURS));
+  const c = layoutChart(all, 'aired', { series: ['VOY', 'TOS', 'DS9'] });
+  assert.deepStrictEqual(c.eps, layoutChart(all, 'aired').eps.filter((e) => ['TOS', 'DS9', 'VOY'].includes(e.series)));
+  assert.ok(renderChart(c).includes('by The Original Series, Deep Space Nine, Voyager episode'));
+  assert.strictEqual(layoutChart(all, 'aired', { series: [] }).eps.length, all.episodes.length);
 });
 
 test('zooming and filtering keep the selection and the place on screen', () => {
@@ -117,7 +125,7 @@ test('zooming and filtering keep the selection and the place on screen', () => {
   assert.strictEqual(Math.floor((x - to.left) / to.cell), Math.floor((1000 + (from.left + 360) / 2 - from.left) / from.cell));
   assert.strictEqual(scrollFor(from, to, 0, 360, null), 0);
   const { series } = from.eps[at.col];
-  const same = layoutChart(all, 'aired', { series }), other = layoutChart(all, 'aired', { series: series === 'TOS' ? 'TNG' : 'TOS' });
+  const same = layoutChart(all, 'aired', { series: [series] }), other = layoutChart(all, 'aired', { series: [series === 'TOS' ? 'TNG' : 'TOS'] });
   assert.strictEqual(describe(same, placeIn(from, same, at)), describe(from, at));
   assert.strictEqual(placeIn(from, other, at), null);
   assert.strictEqual(scrollFor(from, other, scroll, 360, at), 0);
