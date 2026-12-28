@@ -746,7 +746,7 @@
     {"series":"DIS","code":"2x12","title":"Through the Valley of Shadows","aired":"2019-04-04","year":2257,"aliens":["Vulcan","Klingon","Tellarite","Kelpien"],"mentioned":[]},
     {"series":"DIS","code":"2x13","title":"Such Sweet Sorrow","aired":"2019-04-11","year":2258,"aliens":["Vulcan","Klingon","Kelpien","Illyrian"],"mentioned":[]},
     {"series":"DIS","code":"2x14","title":"Such Sweet Sorrow, Part 2","aired":"2019-04-18","year":2258,"aliens":["Vulcan","Klingon","Kelpien","Illyrian"],"mentioned":[]},
-    {"series":"PIC","code":"1x01","title":"Remembrance","aired":"2020-01-23","year":2399,"aliens":["Klingon","Romulan","Andorian","Tellarite","Bajoran","Borg","Trill"],"mentioned":[]},
+    {"series":"PIC","code":"1x01","title":"Remembrance","aired":"2020-01-23","year":2399,"aliens":["Klingon","Romulan","Andorian","Tellarite","Bajoran","Borg"],"mentioned":["Trill"]},
     {"series":"PIC","code":"1x02","title":"Maps and Legends","aired":"2020-01-30","year":2399,"aliens":["Vulcan","Klingon","Romulan","Andorian","Tellarite","Borg","Trill"],"mentioned":["Orion"]},
     {"series":"PIC","code":"1x03","title":"The End is the Beginning","aired":"2020-02-06","year":2399,"aliens":["Vulcan","Romulan","Borg"],"mentioned":[]},
     {"series":"PIC","code":"1x04","title":"Absolute Candor","aired":"2020-02-13","year":2399,"aliens":["Romulan","Borg"],"mentioned":[]},
