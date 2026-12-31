@@ -247,7 +247,11 @@ ${chartScript()}
   const hint = info.textContent;
   let on;
   document.querySelector('.views').addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return;
+    const b = e.target.closest('button'); if (!b || b.getAttribute('aria-selected') === 'true') return;
+    // The details are about the view being left, so clear them along with its selection.
+    show(null);
+    for (const chart of Object.values(drawn)) chart.clear();
+    info.textContent = hint;
     document.querySelectorAll('.views button').forEach((x) => x.setAttribute('aria-selected', x === b));
     document.querySelectorAll('.view').forEach((v) => { v.hidden = v.dataset.view !== b.dataset.view; });
     drawChart(document.querySelector('[data-chart="' + b.dataset.view + '"]'));
@@ -312,6 +316,7 @@ ${chartScript()}
       for (const [k, v] of Object.entries((kind.boxOf || EpisodeChart.boxOf)(chart, at))) cursor.setAttribute(k, v);
       info.textContent = kind.describe(chart, at);
     };
+    now.clear = () => { select(null); near = undefined; };
     // Scrolls sideways to the selected dot, clear of the names.
     const revealDot = () => {
       if (!at || at.col === -1) return;
