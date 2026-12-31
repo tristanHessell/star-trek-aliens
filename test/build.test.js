@@ -10,7 +10,7 @@ test('rejects unknown series', () => {
 
 test('ranks species seen in most series first', () => {
   const [first] = rank(loadData().aliens);
-  assert.strictEqual(first.name, 'Vulcan');
+  assert.strictEqual(first.name, 'Human');
 });
 
 test('page has a row for every species', () => {

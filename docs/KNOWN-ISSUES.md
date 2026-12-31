@@ -23,6 +23,7 @@ Each character's species is read from their Memory Alpha page, so the hand-kept 
 - **Nicknames:** a link counts by the page it points to. "Number One" is Una Chin-Riley's page but is linked from TNG summaries for Riker, so it is overridden to no species. Other nicknames like it may still count wrongly.
 - **Form changes:** a page's species field is read as a whole, without dates. Agnes Jurati counts as Borg because she becomes the Borg Queen. Qualifiers in brackets are ignored, so Picard ("Human, with residual Borg DNA") and Marie Batel ("later hybridized with Gorn") count as human.
 - **Every appearance counts:** a character linked from an episode's summary or cast list counts as seen, including mirror-universe versions, holograms and voice-only roles (Q as Trelane's father in *The Squire of Gothos*). One linked only from References counts as mentioned.
+- **Humans count in every episode:** this follows from the rules above, since holograms and part-humans count. At least ten episodes have no fully human character on screen in person: Voyager's *Living Witness*, and in Prodigy *Lost and Found* to *A Moral Star, Part 1* and *Ghost in the Machine*, where only Dal (a Human Augment hybrid), Hologram Janeway, other holograms and recordings count.
 
 ## 4. Fetcher fragility
 
