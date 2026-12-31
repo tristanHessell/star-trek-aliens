@@ -30,8 +30,9 @@ const LEFT = 76, TOP = 16, RIGHT = 8;
 // Space between the edges of the plot and the ends of the axes, so that dots at 0% aren't cut off.
 const PAD = 26;
 
-// Fits the space it is given, so that all four corners are in view on a phone.
-function layoutLeaning({ aliens, episodes }, { series = [], space = 960 } = {}) {
+// The lines are at the average. Normally they cross in the middle, so each half of an axis has its own scale. With even,
+// each axis has one scale all the way along, so the corners differ in size. Fits the space it is given, so that all four corners are in view on a phone.
+function layoutLeaning({ aliens, episodes }, { series = [], space = 960, even = false } = {}) {
   const halfWidth = Math.max(130, Math.min(430, Math.floor((space - LEFT - RIGHT) / 2)));
   const halfHeight = Math.max(180, Math.min(280, Math.round(halfWidth * 0.65)));
   const quadrantOf = new Map(aliens.map((a) => [a.name, a.quadrant]));
@@ -48,8 +49,10 @@ function layoutLeaning({ aliens, episodes }, { series = [], space = 960 } = {}) 
   const every = all.flatMap((r) => [r.whole, ...r.seasons]);
   const end = (k) => Math.min(1, Math.max(Math.ceil(Math.max(...every.map((p) => p[k])) * 10), Math.floor(average[k] * 10) + 1) / 10);
   const ends = { x: end('x'), y: end('y') };
-  // The average is in the middle, so each half of an axis has its own scale.
-  const along = (v, mid, max, half) => (v <= mid ? (mid ? PAD + (v / mid) * (half - PAD) : half) : half + ((v - mid) / (max - mid)) * (half - PAD));
+  const along = (v, mid, max, half) => {
+    if (even) return PAD + (v / max) * 2 * (half - PAD);
+    return v <= mid ? (mid ? PAD + (v / mid) * (half - PAD) : half) : half + ((v - mid) / (max - mid)) * (half - PAD);
+  };
   const px = (v) => LEFT + along(v, average.x, ends.x, halfWidth);
   const py = (v) => TOP + 2 * halfHeight - along(v, average.y, ends.y, halfHeight);
   const place = (p, r) => ({ ...p, cx: px(p.x), cy: py(p.y), r, corner: cornerOf(p, average) });
@@ -57,7 +60,7 @@ function layoutLeaning({ aliens, episodes }, { series = [], space = 960 } = {}) 
     ...r, dots: [place(r.whole, 6), ...(series.length ? r.seasons.map((s) => place(s, 4)) : [])],
   }));
   return {
-    series, rows, average, ends, colours, px, py, halfWidth, halfHeight, left: LEFT,
+    series, rows, average, ends, colours, px, py, midX: px(average.x), midY: py(average.y), halfWidth, halfHeight, left: LEFT,
     // Names for the columns, by which a selection is found again after the choice of series changes.
     eps: ['whole', ...new Set(rows.flatMap((r) => r.seasons.map((s) => s.season)))],
     plot: 2 * halfWidth, width: LEFT + 2 * halfWidth + RIGHT, height: TOP + 2 * halfHeight + 50,
@@ -126,24 +129,24 @@ const fixed = (v) => v.toFixed(1);
 const percent = (share) => (share > 0 && share < 0.01 ? 'under 1%' : `${Math.round(share * 100)}%`);
 
 function renderLeaning(c) {
-  const { rows, average, ends, colours, px, py, left, width, height, halfWidth, halfHeight } = c;
-  const right = left + 2 * halfWidth, bottom = TOP + 2 * halfHeight, midX = left + halfWidth, midY = TOP + halfHeight;
+  const { rows, average, ends, colours, px, py, midX, midY, left, width, height, halfWidth, halfHeight } = c;
+  const right = left + 2 * halfWidth, bottom = TOP + 2 * halfHeight;
   const taken = [];
   const corners = CORNERS.map((q) => {
     const x = q.right ? midX : left, y = q.top ? TOP : midY;
     const tx = q.right ? right - 10 : left + 10, ty = q.top ? TOP + 20 : midY + 20;
     taken.push({ x: q.right ? tx - 120 : tx, y: ty - 14, w: 120, h: 20 });
-    return `<rect x="${x}" y="${y}" width="${halfWidth}" height="${halfHeight}" fill="${colours[q.id] || 'none'}" fill-opacity="0.12"/>`
-      + `<text class="corner" x="${tx}" y="${ty}" text-anchor="${q.right ? 'end' : 'start'}">${q.id} Quadrant</text>`;
+    return `<rect x="${fixed(x)}" y="${fixed(y)}" width="${fixed(q.right ? right - midX : midX - left)}" height="${fixed(q.top ? midY - TOP : bottom - midY)}" fill="${colours[q.id] || 'none'}" fill-opacity="0.12"/>`
+      + `<text class="corner" x="${tx}" y="${ty}" text-anchor="${q.right ? 'end' : 'start'}">${q.id}${midX - left < 130 ? '' : ' Quadrant'}</text>`;
   });
   // Ticks every 10%, or 20% on a narrow chart, leaving out any too close to the average.
   const ticks = (max, at, mid, step = 1) => Array.from({ length: Math.floor(Math.round(max * 10) / step) + 1 }, (_, i) => (i * step) / 10).filter((v) => Math.abs(at(v) - mid) > (at === px ? 52 : 20));
   const axes = ticks(ends.x, px, midX, halfWidth < 250 ? 2 : 1).map((v) => `<text class="count" x="${fixed(px(v))}" y="${bottom + 16}" text-anchor="middle">${percent(v)}</text>`)
     .concat(ticks(ends.y, py, midY).map((v) => `<text class="count" x="${left - 8}" y="${fixed(py(v))}" text-anchor="end" dominant-baseline="middle">${percent(v)}</text>`));
-  axes.push(`<text class="col" x="${midX}" y="${bottom + 16}" text-anchor="middle">average ${percent(average.x)}</text>`,
-    `<text class="col" x="${left - 8}" y="${midY - 7}" text-anchor="end" dominant-baseline="middle">average</text><text class="col" x="${left - 8}" y="${midY + 7}" text-anchor="end" dominant-baseline="middle">${percent(average.y)}</text>`,
-    `<text class="col" x="${midX}" y="${bottom + 38}" text-anchor="middle">Beta and Delta species, share of appearances →</text>`,
-    `<text class="col" transform="translate(12 ${midY}) rotate(-90)" text-anchor="middle">Gamma and Delta species, share of appearances →</text>`);
+  axes.push(`<text class="col" x="${fixed(midX)}" y="${bottom + 16}" text-anchor="middle">average ${percent(average.x)}</text>`,
+    `<text class="col" x="${left - 8}" y="${fixed(midY - 7)}" text-anchor="end" dominant-baseline="middle">average</text><text class="col" x="${left - 8}" y="${fixed(midY + 7)}" text-anchor="end" dominant-baseline="middle">${percent(average.y)}</text>`,
+    `<text class="col" x="${left + halfWidth}" y="${bottom + 38}" text-anchor="middle">Beta and Delta species, share of appearances →</text>`,
+    `<text class="col" transform="translate(12 ${TOP + halfHeight}) rotate(-90)" text-anchor="middle">Gamma and Delta species, share of appearances →</text>`);
   const paths = rows.filter((r) => r.dots.length > 2).map((r) => `<path class="path" d="M${r.dots.slice(1).map((d) => `${fixed(d.cx)} ${fixed(d.cy)}`).join('L')}"/>`);
   // Labels also keep off the paths, given as small squares along them.
   for (const r of rows) for (let i = 2; i < r.dots.length; i++) {
@@ -165,7 +168,7 @@ function renderLeaning(c) {
   // The page's code expects a strip of names beside the plot. The names here are on the dots, so it is empty.
   return `<div class="chart"><svg class="names" width="0" height="0" aria-hidden="true"><rect class="cursor" visibility="hidden"/></svg>`
     + `<svg class="plot leaning" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" tabindex="0" role="application" aria-label="Which quadrant each series' species lean towards, compared with the average. Use the up and down arrow keys to move between series${c.series.length ? ', and left and right between seasons' : ''}.">`
-    + `${corners.join('')}<path class="middle" d="M${midX} ${TOP}V${bottom}M${left} ${midY}H${right}"/>${axes.join('')}${paths.join('')}${dots.join('')}${labels.join('')}<rect class="cursor" visibility="hidden"/></svg></div>`;
+    + `${corners.join('')}<path class="middle" d="M${fixed(midX)} ${TOP}V${bottom}M${left} ${fixed(midY)}H${right}"/>${axes.join('')}${paths.join('')}${dots.join('')}${labels.join('')}<rect class="cursor" visibility="hidden"/></svg></div>`;
 }
 
 function describeLeaning(c, { row, col }) {

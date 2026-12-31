@@ -55,11 +55,21 @@ test('describes a series and a season', () => {
 
 test('puts series of the real data inside the plot', () => {
   const data = real(), ids = loadData().series.map((s) => s.id);
-  for (const series of [[], ['DS9'], ids]) for (const space of [320, 960]) {
-    const c = layoutLeaning(data, { series, space });
+  for (const series of [[], ['DS9'], ids]) for (const space of [320, 960]) for (const even of [false, true]) {
+    const c = layoutLeaning(data, { series, space, even });
     assert.ok(c.width <= Math.max(space, 344));
     assert.deepStrictEqual(c.rows.map((r) => r.name), series.length ? series : ids);
     for (const d of c.rows.flatMap((r) => r.dots)) assert.ok(d.cx > c.left && d.cx < c.left + c.plot && d.cy > 0 && d.cy < c.height);
     assert.ok(!/NaN|undefined/.test(renderLeaning(c)));
   }
+});
+
+test('has one scale along each axis when even, with the lines still at the average', () => {
+  const data = real(), centred = layoutLeaning(data), c = layoutLeaning(data, { even: true });
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ${b}`);
+  near(c.px(0.2) - c.px(0.1), c.px(0.7) - c.px(0.6));
+  near(c.py(0.1) - c.py(0.2), c.py(0.4) - c.py(0.5));
+  near(c.midX, c.px(c.average.x));
+  near(centred.midX, centred.left + centred.plot / 2);
+  assert.deepStrictEqual(c.rows.map((r) => r.dots[0].corner), centred.rows.map((r) => r.dots[0].corner));
 });

@@ -205,6 +205,7 @@ function renderPage(data) {
 <div class="legend">${legend}</div>
 <div class="tools" hidden>
   <div role="group" aria-label="Zoom">Zoom ${ZOOMS.map((z, i) => `<button type="button" data-zoom="${i}" aria-pressed="${i === 0}">${z.label}</button>`).join('')}</div>
+  <div role="group" aria-label="Scale" hidden>Scale <button type="button" data-scale="centred" aria-pressed="true">Centred</button><button type="button" data-scale="even" aria-pressed="false">Even</button></div>
   <div role="group" aria-label="Series">Series <button type="button" data-series="" aria-pressed="true">All</button>${data.series.filter((s) => data.episodes.some((e) => e.series === s.id)).map((s) => `<button type="button" data-series="${esc(s.id)}" aria-pressed="false" aria-label="${esc(`${s.id}: ${s.name}`)}" title="${esc(s.name)}">${esc(s.id)}</button>`).join('')}</div>
 </div>
 <section class="view" data-view="series">
@@ -241,7 +242,7 @@ ${renderSvg(data)}
 <div class="scroll" data-chart="mentions"></div>
 </section>
 <section class="view" data-view="quadrants" hidden>
-<p class="note">Which quadrant each series leans towards, on a map of the galaxy. The lines cross at the average for all of Star Trek, so a dot in the Gamma corner means more Gamma species than usual, not mostly Gamma species. Each half of an axis has its own scale. Humans, who are in every episode, and Q, who has no home quadrant, are left out. Pick a series to follow it from season to season.</p>
+<p class="note">Which quadrant each series leans towards, on a map of the galaxy. The lines cross at the average for all of Star Trek, so a dot in the Gamma corner means more Gamma species than usual, not mostly Gamma species. On the centred scale, the corners are the same size, so each half of an axis has its own scale. On the even scale, each axis has one scale all the way along. Humans, who are in every episode, and Q, who has no home quadrant, are left out. Pick a series to follow it from season to season.</p>
 <div class="scroll" data-chart="leaning"></div>
 <p class="note next">Where each series' species come from, humans included. An appearance is one species seen in one episode, so main characters' species weigh the most. Species count towards their home quadrant wherever they are met: Voyager's Vulcan and half-Klingon officers still count as Alpha and Beta.</p>
 <div class="scroll" data-chart="quadrants"></div>
@@ -282,7 +283,7 @@ ${chartScript()}
     leaning: { layout: (space) => LeaningChart.layoutLeaning(episodes, { ...shown, space }), render: LeaningChart.renderLeaning, describe: LeaningChart.describeLeaning,
       locate: LeaningChart.locateDot, boxOf: LeaningChart.dotBox, start: LeaningChart.START, move: LeaningChart.moveDot, placeIn: LeaningChart.dotIn },
   };
-  const shown = { zoom: 0, series: [] }, drawn = {};
+  const shown = { zoom: 0, series: [], even: false }, drawn = {};
   const tools = document.querySelector('.tools');
   // Draws the charts in the open view, which can have more than one.
   function drawCharts() {
@@ -290,26 +291,29 @@ ${chartScript()}
     tools.hidden = !boxes.length;
     // These aren't coloured by quadrant.
     document.querySelector('.legend').hidden = ['pairs', 'variety'].includes(boxes[0]?.dataset.chart);
+    tools.querySelector('[aria-label="Scale"]').hidden = ![...boxes].some((x) => x.dataset.chart === 'leaning');
     boxes.forEach(drawChart);
   }
   tools.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.zoom) shown.zoom = +b.dataset.zoom;
+    else if (b.dataset.scale) shown.even = b.dataset.scale === 'even';
     else {
       // Each series button adds or removes its series. With none left, all are shown, as with the All button.
       const id = b.dataset.series;
       shown.series = !id ? [] : shown.series.includes(id) ? shown.series.filter((s) => s !== id) : [...shown.series, id];
     }
     tools.querySelectorAll('[data-zoom]').forEach((x) => x.setAttribute('aria-pressed', +x.dataset.zoom === shown.zoom));
+    tools.querySelectorAll('[data-scale]').forEach((x) => x.setAttribute('aria-pressed', (x.dataset.scale === 'even') === shown.even));
     tools.querySelectorAll('[data-series]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.series ? shown.series.includes(x.dataset.series) : !shown.series.length));
     drawCharts();
   });
-  // Draws a chart when its tab is opened, unless it is already drawn at this zoom and for these series.
+  // Draws a chart when its tab is opened, unless it is already drawn with these settings.
   function drawChart(box) {
     const order = box.dataset.chart, was = drawn[order];
     const kind = others[order] || { layout: () => EpisodeChart.layoutChart(episodes, order, shown), render: EpisodeChart.renderChart, describe: EpisodeChart.describe };
     tools.querySelector('[aria-label="Zoom"]').hidden = order in others;
-    if (was && was.zoom === shown.zoom && String(was.series) === String(shown.series)) return;
+    if (was && was.zoom === shown.zoom && was.even === shown.even && String(was.series) === String(shown.series)) return;
     episodes ??= EpisodeChart.unpackEpisodes(JSON.parse(document.getElementById('episodes').textContent));
     const chart = kind.layout(box.clientWidth);
     const scroll = was && !kind.placeIn ? EpisodeChart.scrollFor(was.chart, chart, box.scrollLeft, box.clientWidth, was.at) : 0;
