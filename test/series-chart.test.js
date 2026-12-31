@@ -26,12 +26,6 @@ test('has a row for every species, with those seen in most series first', () => 
   for (const a of aliens) assert.ok(html.includes(`>${a.name.replace("'", '&#39;')}</text>`), a.name);
 });
 
-test('titles every cell and series', () => {
-  const html = renderSeries(real);
-  assert.strictEqual(html.match(/<title>/g).length, (real.rows.length + 1) * real.eps.length);
-  assert.ok(html.includes('<title>The Original Series (1966–1969)</title>'));
-});
-
 test('is a single tab stop', () => {
   assert.strictEqual(renderSeries(real).match(/tabindex/g).length, 1);
 });

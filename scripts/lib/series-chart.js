@@ -50,20 +50,15 @@ function layoutSeries({ series, aliens, episodes }) {
 // Unlike the other charts, this one scales to fit the page, so the names' strip is sized as a share of the width.
 function renderSeries(c) {
   const { eps, rows, cell, row, left, top, plot, width, height } = c;
-  const hit = (at, x, y, w, h) => `<rect class="hit" x="${x}" y="${y}" width="${w}" height="${h}"><title>${esc(describeSeries(c, at))}</title></rect>`;
-  const heads = eps.map((s, i) => {
-    const x = left + i * cell;
-    return `<text class="col" x="${x + cell / 2}" y="${top - 12}" text-anchor="middle">${esc(s.id)}</text>${hit({ row: -1, col: i }, x, 0, cell, top)}`;
-  });
+  const heads = eps.map((s, i) => `<text class="col" x="${left + i * cell + cell / 2}" y="${top - 12}" text-anchor="middle">${esc(s.id)}</text>`);
   const bands = (w) => `<path class="band" d="${rows.map((r, i) => (i % 2 ? '' : `M0 ${top + i * row}h${w}v${row}h${-w}z`)).join('')}"/>`;
   const lines = rows.map((r, i) => {
     const y = top + i * row + row / 2;
     const cells = [...r.marks].map(([col, { level }]) => {
-      const x = left + col * cell, cx = x + cell / 2;
-      const dot = level ? `<circle cx="${cx}" cy="${y}" r="${4 + level * 3}" fill="${r.colour}" fill-opacity="${0.35 + level * 0.2}"/>`
+      const cx = left + col * cell + cell / 2;
+      return level ? `<circle cx="${cx}" cy="${y}" r="${4 + level * 3}" fill="${r.colour}" fill-opacity="${0.35 + level * 0.2}"/>`
         : level === 0 ? `<circle class="named" cx="${cx}" cy="${y}" r="4" stroke="${r.colour}"/>`
           : `<circle class="empty" cx="${cx}" cy="${y}" r="2"/>`;
-      return dot + hit({ row: i, col }, x, y - row / 2, cell, row);
     });
     const n = [...r.marks.values()].filter((m) => m.level > 0).length, x = left + plot + 12;
     return `${cells.join('')}<rect x="${x}" y="${y - 6}" width="${n * 8}" height="12" rx="3" fill="${r.colour}" fill-opacity="0.7"/>`

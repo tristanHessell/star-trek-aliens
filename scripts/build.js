@@ -75,7 +75,6 @@ function renderPage(data) {
   svg .band { fill: var(--band); }
   svg .empty { fill: var(--muted); opacity: .3; }
   svg .named { fill: none; stroke-width: 1.2; stroke-opacity: .8; }
-  svg .hit { fill: transparent; }
   svg .cursor { fill: var(--muted); fill-opacity: .25; }
   .scroll svg { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
   .scroll:has(.keys:focus) { outline: 2px solid var(--fg); outline-offset: 2px; }
