@@ -1,6 +1,6 @@
 # star-trek-aliens
 
-Generates a visualisation of the alien species that appear across the Star Trek series: a matrix of species × series, where dot size shows how big a role the species plays (occasional, recurring, main cast), coloured by home quadrant. Two more views break it down by individual episode: in original air-date order, or in in-universe chronological order.
+Generates a visualisation of the alien species that appear across the Star Trek series: a matrix of species × series, where dot size shows how big a role the species plays (occasional, recurring, main cast), coloured by home quadrant. A heatmap breaks it down by season, shading each cell by the share of the season's episodes the species is seen in. Two more views show individual episodes: in original air-date order, or in in-universe chronological order.
 
 Live: https://tristanhessell.github.io/star-trek-aliens/
 

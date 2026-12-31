@@ -1,4 +1,4 @@
-// Generates dist/index.html: matrices of alien species × Star Trek series, and × individual episodes.
+// Generates dist/index.html: matrices of alien species × Star Trek series, × seasons, and × individual episodes.
 const fs = require('node:fs');
 const path = require('node:path');
 const { ZOOMS, esc, orderEpisodes, packEpisodes } = require('./lib/episode-chart');
@@ -105,8 +105,9 @@ function renderSvg({ series, aliens }) {
   return out.join('\n');
 }
 
-// The chart code as a script defining EpisodeChart, and its data as JSON that can't close the script element early.
-const chartScript = () => `const EpisodeChart = (() => { const module = {};\n${fs.readFileSync(path.join(__dirname, 'lib/episode-chart.js'), 'utf8')}\nreturn module.exports; })();`;
+// The chart code as a script defining EpisodeChart and SeasonChart, and its data as JSON that can't close the script element early.
+const inline = (name, file) => `const ${name} = (() => { const module = {};\n${fs.readFileSync(path.join(__dirname, 'lib', file), 'utf8')}\nreturn module.exports; })();`;
+const chartScript = () => `${inline('EpisodeChart', 'episode-chart.js')}\nconst require = () => EpisodeChart;\n${inline('SeasonChart', 'season-chart.js')}`;
 const chartData = (data) => JSON.stringify(packEpisodes(data, QUADRANT_COLOURS)).replace(/</g, '\\u003c');
 
 function renderPage(data) {
@@ -150,12 +151,15 @@ function renderPage(data) {
   .note { font-size: 13px; }
   .tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; margin-bottom: 1rem; font-size: 13px; color: var(--muted); }
   .tools[hidden] { display: none; }
-  .tools > * { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .tools > :not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
   .tools button { font: inherit; min-height: 36px; padding: .35rem .8rem; border-radius: 8px; border: 1px solid var(--muted); background: var(--bg); color: var(--fg); cursor: pointer; }
   .tools button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
   .scroll { overflow-x: auto; }
   .scroll svg { width: auto; max-width: none; }
   svg .year { font-size: 10px; fill: var(--muted); }
+  svg .break { stroke: var(--muted); stroke-opacity: .5; }
+  .seasons .cursor { fill: none; stroke: var(--fg); stroke-width: 2; }
+  .scale { display: inline-block; width: 80px; height: 10px; margin: 0 .4em; border-radius: 2px; background: linear-gradient(to right, color-mix(in srgb, var(--fg) 15%, transparent), var(--fg)); }
   svg .tick { fill: var(--muted); }
   svg .grid { stroke: var(--muted); stroke-opacity: .15; }
   footer { margin: 2rem 0 1rem; font-size: 12px; color: var(--muted); }
@@ -167,9 +171,10 @@ function renderPage(data) {
 <body>
 <main>
 <h1>Aliens across Star Trek</h1>
-<p>Which species appear in which series, or in individual episodes. Tap or hover a dot, species, series or episode for details.</p>
+<p>Which species appear in which series, seasons or individual episodes. Tap or hover a dot, species, series, season or episode for details.</p>
 <div class="views" role="tablist">
   <button role="tab" data-view="series" aria-selected="true">By series</button>
+  <button role="tab" data-view="seasons" aria-selected="false">By season</button>
   <button role="tab" data-view="aired" aria-selected="false">Episodes by air date</button>
   <button role="tab" data-view="universe" aria-selected="false">Episodes in-universe</button>
 </div>
@@ -182,6 +187,10 @@ function renderPage(data) {
 <p class="note">Bigger dots mean a bigger role, worked out from the episodes a species is seen in: occasional (1–2 episodes), recurring (3 or more), or central (at least half the series' episodes, or a main-cast character). A hollow ring means the species is only mentioned in that series: named in dialogue or shown on a display, never seen.</p>
 ${renderSvg(data)}
 </section>
+<section class="view" data-view="seasons" hidden>
+<p class="note">Each cell is one season, shaded by the share of its episodes the species is seen in: few<span class="scale"></span>all. A hollow ring means the species is only mentioned that season. The count on the right is episodes seen in. TOS season 0 is its pilot, <i>The Cage</i>.</p>
+<div class="scroll" data-chart="seasons"></div>
+</section>
 <section class="view" data-view="aired" hidden>
 <p class="note">${data.episodes.length} episodes, in the order they first aired. Year labels mark the air year; shaded columns group each series. Filled dots mark species seen in the episode, hollow rings species only mentioned; the count on the right is episodes seen in.</p>
 <div class="scroll" data-chart="aired"></div>
@@ -191,7 +200,7 @@ ${renderSvg(data)}
 <div class="scroll" data-chart="universe"></div>
 </section>
 <footer>Episode data (episode lists, air dates, in-universe years and species) comes from <a href="https://memory-alpha.fandom.com/">Memory Alpha</a>, used under the <a href="https://creativecommons.org/licenses/by-nc/4.0/">Creative Commons Attribution-NonCommercial</a> licence. This is a non-commercial fan project and is not affiliated with Memory Alpha, Fandom, CBS Studios or Paramount. Star Trek and related marks are trademarks of CBS Studios Inc.</footer>
-<div id="info" aria-live="polite">Tap a dot, species name, series or episode for details.</div>
+<div id="info" aria-live="polite">Tap a dot, species name, series, season or episode for details.</div>
 </main>
 <script type="application/json" id="episodes">${chartData(data)}</script>
 <script>
@@ -209,7 +218,7 @@ ${chartScript()}
   });
   const show = (g) => { if (on) on.classList.remove('on'); on = g; if (!g) return; g.classList.add('on'); info.textContent = g.dataset.tip; };
   const hover = matchMedia('(hover: hover)').matches;
-  let episodes;
+  let episodes, seasons;
   const shown = { zoom: 0, series: [] }, drawn = {};
   const tools = document.querySelector('.tools');
   const openChart = () => document.querySelector('.view:not([hidden]) [data-chart]');
@@ -225,17 +234,20 @@ ${chartScript()}
     tools.querySelectorAll('[data-series]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.series ? shown.series.includes(x.dataset.series) : !shown.series.length));
     drawChart(openChart());
   });
-  // Draws an episode chart when its tab is opened, unless it is already drawn at this zoom and for these series.
+  // Draws a season or episode chart when its tab is opened, unless it is already drawn at this zoom and for these series.
   function drawChart(box) {
     tools.hidden = !box;
     if (!box) return;
-    const order = box.dataset.chart, was = drawn[order];
+    const order = box.dataset.chart, was = drawn[order], bySeason = order === 'seasons';
+    // The seasons fit most screens at one size, so they have no zoom.
+    tools.querySelector('[aria-label="Zoom"]').hidden = bySeason;
     if (was && was.zoom === shown.zoom && String(was.series) === String(shown.series)) return;
     episodes ??= EpisodeChart.unpackEpisodes(JSON.parse(document.getElementById('episodes').textContent));
-    const chart = EpisodeChart.layoutChart(episodes, order, shown);
+    seasons ??= SeasonChart.groupSeasons(episodes);
+    const chart = bySeason ? SeasonChart.layoutSeasons(seasons, shown) : EpisodeChart.layoutChart(episodes, order, shown);
     const scroll = was ? EpisodeChart.scrollFor(was.chart, chart, box.scrollLeft, box.clientWidth, was.at) : 0;
     const now = drawn[order] = { ...shown, chart, at: null };
-    box.innerHTML = EpisodeChart.renderChart(chart);
+    box.innerHTML = bySeason ? SeasonChart.renderSeasons(chart) : EpisodeChart.renderChart(chart);
     box.scrollLeft = scroll;
     const svg = box.querySelector('.plot'), names = box.querySelector('.names');
     const cursors = [names, svg].map((x) => x.querySelector('.cursor'));
@@ -251,7 +263,7 @@ ${chartScript()}
       cursor = cursors[at.col === -1 ? 0 : 1];
       cursor.setAttribute('visibility', 'visible');
       for (const [k, v] of Object.entries(EpisodeChart.boxOf(chart, at))) cursor.setAttribute(k, v);
-      info.textContent = EpisodeChart.describe(chart, at);
+      info.textContent = bySeason ? SeasonChart.describeSeason(chart, at) : EpisodeChart.describe(chart, at);
     };
     // Scrolls sideways to the selected dot, clear of the names.
     const revealDot = () => {
