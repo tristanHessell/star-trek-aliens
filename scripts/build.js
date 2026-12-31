@@ -1,4 +1,4 @@
-// Generates dist/index.html: matrices of alien species × Star Trek series, × seasons, and × individual episodes.
+// Generates dist/index.html: matrices of alien species × Star Trek series, × seasons, × individual episodes, and × each other.
 const fs = require('node:fs');
 const path = require('node:path');
 const { ZOOMS, esc, orderEpisodes, packEpisodes } = require('./lib/episode-chart');
@@ -105,9 +105,9 @@ function renderSvg({ series, aliens }) {
   return out.join('\n');
 }
 
-// The chart code as a script defining EpisodeChart and SeasonChart, and its data as JSON that can't close the script element early.
+// The chart code as a script defining EpisodeChart, SeasonChart and PairChart, and its data as JSON that can't close the script element early.
 const inline = (name, file) => `const ${name} = (() => { const module = {};\n${fs.readFileSync(path.join(__dirname, 'lib', file), 'utf8')}\nreturn module.exports; })();`;
-const chartScript = () => `${inline('EpisodeChart', 'episode-chart.js')}\nconst require = () => EpisodeChart;\n${inline('SeasonChart', 'season-chart.js')}`;
+const chartScript = () => `${inline('EpisodeChart', 'episode-chart.js')}\nconst require = () => EpisodeChart;\n${inline('SeasonChart', 'season-chart.js')}\n${inline('PairChart', 'pair-chart.js')}`;
 const chartData = (data) => JSON.stringify(packEpisodes(data, QUADRANT_COLOURS)).replace(/</g, '\\u003c');
 
 function renderPage(data) {
@@ -121,8 +121,8 @@ function renderPage(data) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aliens across Star Trek</title>
 <style>
-  :root { color-scheme: light dark; --fg: #1f2937; --muted: #6b7280; --band: #f3f4f6; --bg: #fff; }
-  @media (prefers-color-scheme: dark) { :root { --fg: #e5e7eb; --muted: #9ca3af; --band: #1f2937; --bg: #111827; } }
+  :root { color-scheme: light dark; --fg: #1f2937; --muted: #6b7280; --band: #f3f4f6; --bg: #fff; --mid: #e5e7eb; --more: #0891b2; --less: #db2777; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #e5e7eb; --muted: #9ca3af; --band: #1f2937; --bg: #111827; --mid: #374151; } }
   body { margin: 0; padding: 2rem; font: 15px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
   main { max-width: 960px; margin: auto; }
   h1 { margin: 0 0 .25rem; font-size: 1.6rem; }
@@ -158,8 +158,12 @@ function renderPage(data) {
   .scroll svg { width: auto; max-width: none; }
   svg .year { font-size: 10px; fill: var(--muted); }
   svg .break { stroke: var(--muted); stroke-opacity: .5; }
-  .seasons .cursor { fill: none; stroke: var(--fg); stroke-width: 2; }
+  .seasons .cursor, .pairs .cursor { fill: none; stroke: var(--fg); stroke-width: 2; }
   .scale { display: inline-block; width: 80px; height: 10px; margin: 0 .4em; border-radius: 2px; background: linear-gradient(to right, color-mix(in srgb, var(--fg) 15%, transparent), var(--fg)); }
+  .scale.diverging { width: 120px; background: linear-gradient(to right, var(--less), var(--mid), var(--more)); }
+  svg .self { fill: none; stroke: var(--muted); stroke-opacity: .4; }
+  svg .few { fill: var(--muted); }
+  .legend[hidden] { display: none; }
   svg .tick { fill: var(--muted); }
   svg .grid { stroke: var(--muted); stroke-opacity: .15; }
   footer { margin: 2rem 0 1rem; font-size: 12px; color: var(--muted); }
@@ -171,12 +175,13 @@ function renderPage(data) {
 <body>
 <main>
 <h1>Aliens across Star Trek</h1>
-<p>Which species appear in which series, seasons or individual episodes. Tap or hover a dot, species, series, season or episode for details.</p>
+<p>Which species appear in which series, seasons or individual episodes, and which appear together. Tap or hover a dot, species, series, season or episode for details.</p>
 <div class="views" role="tablist">
   <button role="tab" data-view="series" aria-selected="true">By series</button>
   <button role="tab" data-view="seasons" aria-selected="false">By season</button>
   <button role="tab" data-view="aired" aria-selected="false">Episodes by air date</button>
   <button role="tab" data-view="universe" aria-selected="false">Episodes in-universe</button>
+  <button role="tab" data-view="pairs" aria-selected="false">Species together</button>
 </div>
 <div class="legend">${legend}</div>
 <div class="tools" hidden>
@@ -199,6 +204,11 @@ ${renderSvg(data)}
 <p class="note">The same episodes in in-universe chronological order, from time-travel trips to the 20th century to Discovery's 32nd century; episodes set in the same year keep air-date order. Year labels mark the in-universe year. Filled dots: seen; hollow rings: only mentioned.</p>
 <div class="scroll" data-chart="universe"></div>
 </section>
+<section class="view" data-view="pairs" hidden>
+<p class="note">How often two species are seen in the same episode, compared with chance: less often<span class="scale diverging"></span>more often. Grey is about what chance would give, and the strongest colours are 8 times more or less. A small dot means the pair do meet, but too rarely to compare; blank means they never do, and wouldn't be expected to. Species that appear together are placed side by side. The count on the right is episodes seen in.</p>
+<p class="note">Across all series, this mostly shows which species share a series. Pick one series to see who meets within it.</p>
+<div class="scroll" data-chart="pairs"></div>
+</section>
 <footer>Episode data (episode lists, air dates, in-universe years and species) comes from <a href="https://memory-alpha.fandom.com/">Memory Alpha</a>, used under the <a href="https://creativecommons.org/licenses/by-nc/4.0/">Creative Commons Attribution-NonCommercial</a> licence. This is a non-commercial fan project and is not affiliated with Memory Alpha, Fandom, CBS Studios or Paramount. Star Trek and related marks are trademarks of CBS Studios Inc.</footer>
 <div id="info" aria-live="polite">Tap a dot, species name, series, season or episode for details.</div>
 </main>
@@ -219,6 +229,11 @@ ${chartScript()}
   const show = (g) => { if (on) on.classList.remove('on'); on = g; if (!g) return; g.classList.add('on'); info.textContent = g.dataset.tip; };
   const hover = matchMedia('(hover: hover)').matches;
   let episodes, seasons;
+  // How to draw each chart that isn't a list of episodes. They fit most screens at one size, so they have no zoom.
+  const others = {
+    seasons: { layout: () => SeasonChart.layoutSeasons(seasons ??= SeasonChart.groupSeasons(episodes), shown), render: SeasonChart.renderSeasons, describe: SeasonChart.describeSeason },
+    pairs: { layout: () => PairChart.layoutPairs(episodes, shown), render: PairChart.renderPairs, describe: PairChart.describePair },
+  };
   const shown = { zoom: 0, series: [] }, drawn = {};
   const tools = document.querySelector('.tools');
   const openChart = () => document.querySelector('.view:not([hidden]) [data-chart]');
@@ -234,20 +249,21 @@ ${chartScript()}
     tools.querySelectorAll('[data-series]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.series ? shown.series.includes(x.dataset.series) : !shown.series.length));
     drawChart(openChart());
   });
-  // Draws a season or episode chart when its tab is opened, unless it is already drawn at this zoom and for these series.
+  // Draws a chart when its tab is opened, unless it is already drawn at this zoom and for these series.
   function drawChart(box) {
     tools.hidden = !box;
+    // The matrix of pairs isn't coloured by quadrant.
+    document.querySelector('.legend').hidden = box?.dataset.chart === 'pairs';
     if (!box) return;
-    const order = box.dataset.chart, was = drawn[order], bySeason = order === 'seasons';
-    // The seasons fit most screens at one size, so they have no zoom.
-    tools.querySelector('[aria-label="Zoom"]').hidden = bySeason;
+    const order = box.dataset.chart, was = drawn[order];
+    const kind = others[order] || { layout: () => EpisodeChart.layoutChart(episodes, order, shown), render: EpisodeChart.renderChart, describe: EpisodeChart.describe };
+    tools.querySelector('[aria-label="Zoom"]').hidden = order in others;
     if (was && was.zoom === shown.zoom && String(was.series) === String(shown.series)) return;
     episodes ??= EpisodeChart.unpackEpisodes(JSON.parse(document.getElementById('episodes').textContent));
-    seasons ??= SeasonChart.groupSeasons(episodes);
-    const chart = bySeason ? SeasonChart.layoutSeasons(seasons, shown) : EpisodeChart.layoutChart(episodes, order, shown);
+    const chart = kind.layout();
     const scroll = was ? EpisodeChart.scrollFor(was.chart, chart, box.scrollLeft, box.clientWidth, was.at) : 0;
     const now = drawn[order] = { ...shown, chart, at: null };
-    box.innerHTML = bySeason ? SeasonChart.renderSeasons(chart) : EpisodeChart.renderChart(chart);
+    box.innerHTML = kind.render(chart);
     box.scrollLeft = scroll;
     const svg = box.querySelector('.plot'), names = box.querySelector('.names');
     const cursors = [names, svg].map((x) => x.querySelector('.cursor'));
@@ -263,7 +279,7 @@ ${chartScript()}
       cursor = cursors[at.col === -1 ? 0 : 1];
       cursor.setAttribute('visibility', 'visible');
       for (const [k, v] of Object.entries(EpisodeChart.boxOf(chart, at))) cursor.setAttribute(k, v);
-      info.textContent = bySeason ? SeasonChart.describeSeason(chart, at) : EpisodeChart.describe(chart, at);
+      info.textContent = kind.describe(chart, at);
     };
     // Scrolls sideways to the selected dot, clear of the names.
     const revealDot = () => {
