@@ -1,0 +1,35 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { locate, moveFrom } = require('../scripts/lib/episode-chart');
+const { smooth, layoutVariety, renderVariety, describeVariety } = require('../scripts/lib/variety-chart');
+
+const ep = (series, code, aired, aliens) => ({ series, seriesName: series, code, title: code, aired, aliens, mentioned: ['Z'] });
+const small = { episodes: [ep('TWO', '1x01', '1990-01-01', ['A', 'B', 'C']), ep('ONE', '1x01', '1966-01-01', ['A']), ep('ONE', '1x02', '1966-01-08', [])] };
+
+test('averages the values around each one, with fewer at the ends', () => {
+  assert.deepStrictEqual(smooth([0, 3, 6, 9], 1), [1.5, 3, 6, 7.5]);
+});
+
+test('counts species seen, by air date and series', () => {
+  assert.deepStrictEqual(layoutVariety(small).counts, [1, 0, 3]);
+  assert.deepStrictEqual(layoutVariety(small, { series: ['TWO'] }).counts, [3]);
+});
+
+test('draws every episode and where each series starts', () => {
+  const html = renderVariety(layoutVariety(small));
+  assert.strictEqual(html.match(/<circle/g).length, 3);
+  for (const s of ['ONE', 'TWO']) assert.ok(html.includes(`>${s}</text>`), s);
+  assert.ok(!html.includes('NaN'));
+});
+
+test('picks the episode above or below the pointer, and steps with the arrow keys', () => {
+  const c = layoutVariety(small);
+  for (const y of [c.top + 1, c.top + c.row - 1]) assert.deepStrictEqual(locate(c, c.left + 1.5 * c.cell, y), { row: 0, col: 1 });
+  assert.deepStrictEqual(moveFrom(c, { row: 0, col: 1 }, 'ArrowRight'), { row: 0, col: 2 });
+});
+
+test('describes episodes and the whole chart', () => {
+  const c = layoutVariety(small);
+  assert.strictEqual(describeVariety(c, { row: 0, col: 2 }), 'TWO 1x01 "1x01" (aired 1990-01-01): 3 species seen: A, B, C. Average around it: 1.3');
+  assert.strictEqual(describeVariety(c, { row: 0, col: -1 }), 'Average species per episode: ONE 0.5, TWO 3.0. Most in one episode: 3, in TWO 1x01 "1x01"');
+});

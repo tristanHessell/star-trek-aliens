@@ -24,7 +24,7 @@ function packEpisodes({ series, aliens, episodes }, colours) {
   const ids = (names) => (names || []).map((n) => a.get(n));
   return {
     series: series.map((x) => [x.id, x.name]),
-    aliens: aliens.map((x) => [x.name, colours[x.quadrant]]),
+    aliens: aliens.map((x) => [x.name, colours[x.quadrant], x.quadrant]),
     episodes: episodes.map((e) => [s.get(e.series), e.code, e.title, e.aired, e.year, e.yearEstimated ? 1 : 0, ids(e.aliens), ids(e.mentioned)]),
   };
 }
@@ -32,7 +32,7 @@ function packEpisodes({ series, aliens, episodes }, colours) {
 function unpackEpisodes({ series, aliens, episodes }) {
   const names = (ids) => ids.map((i) => aliens[i][0]);
   return {
-    aliens: aliens.map(([name, colour]) => ({ name, colour })),
+    aliens: aliens.map(([name, colour, quadrant]) => ({ name, colour, quadrant })),
     episodes: episodes.map(([s, code, title, aired, year, est, seen, mentioned]) => ({
       series: series[s][0], seriesName: series[s][1], code, title, aired, year, yearEstimated: !!est, aliens: names(seen), mentioned: names(mentioned),
     })),
