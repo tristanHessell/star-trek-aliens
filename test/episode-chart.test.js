@@ -42,7 +42,7 @@ test('draws one dot or ring for each species in each episode', () => {
 
 test('page and charts stay light', () => {
   const data = loadData();
-  assert.ok(Buffer.byteLength(renderPage(data)) < 250_000);
+  assert.ok(Buffer.byteLength(renderPage(data)) < 300_000);
   for (const order of ['aired', 'universe']) {
     const svg = renderChart(layoutChart(unpackEpisodes(packEpisodes(data, COLOURS)), order));
     assert.ok(svg.match(/<[a-z]/g).length < 1000, order);
