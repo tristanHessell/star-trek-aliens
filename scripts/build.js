@@ -1,38 +1,18 @@
 // Generates dist/index.html: matrices of alien species × Star Trek series, × seasons, × individual episodes, and × each other, with charts of variety, absences, mentions and quadrants.
 const fs = require('node:fs');
 const path = require('node:path');
-const { ZOOMS, esc, orderEpisodes, packEpisodes } = require('./lib/episode-chart');
+const esbuild = require('esbuild');
+const { ZOOMS, esc, orderEpisodes, packEpisodes, unpackEpisodes } = require('./lib/episode-chart');
+const { layoutSeries } = require('./lib/series-chart');
 
 const ROOT = path.join(__dirname, '..');
 const QUADRANT_COLOURS = { Alpha: '#3b82f6', Beta: '#dc2626', Gamma: '#16a34a', Delta: '#d97706', '—': '#8b5cf6' };
-const LEVEL_LABEL = { 1: 'occasional', 2: 'recurring', 3: 'main cast / central' };
-
-// A species' level in a series, from the share of the series' episodes it is seen in: at least half is central
-// (3), three or more episodes is recurring (2), fewer is occasional (1). aliens.json can raise a series to 3
-// with mainCast, for main characters who are in only part of a run (Kes, Seven of Nine). Species only mentioned
-// in a series get level 0.
-const CENTRAL_SHARE = 0.5, RECURRING_EPISODES = 3;
-
-function derivePresence({ series, aliens, episodes }) {
-  return aliens.map((a) => {
-    const presence = {}, counts = {};
-    for (const s of series) {
-      const eps = episodes.filter((e) => e.series === s.id);
-      const seen = eps.filter((e) => e.aliens.includes(a.name)).length;
-      const mentioned = eps.filter((e) => (e.mentioned || []).includes(a.name)).length;
-      if (!seen && !mentioned && !a.mainCast?.[s.id]) continue;
-      counts[s.id] = { seen, mentioned, total: eps.length };
-      presence[s.id] = a.mainCast?.[s.id] || seen >= CENTRAL_SHARE * eps.length ? 3 : seen >= RECURRING_EPISODES ? 2 : seen ? 1 : 0;
-    }
-    return { ...a, presence, counts };
-  });
-}
 
 function loadData(root = ROOT) {
   const series = JSON.parse(fs.readFileSync(path.join(root, 'data/series.json'), 'utf8'));
   const { aliens } = JSON.parse(fs.readFileSync(path.join(root, 'data/aliens.json'), 'utf8'));
   const { episodes } = JSON.parse(fs.readFileSync(path.join(root, 'data/episodes.json'), 'utf8'));
-  return { series, aliens: derivePresence({ series, aliens, episodes }), episodes };
+  return { series, aliens, episodes };
 }
 
 function validate({ series, aliens, episodes = [] }) {
@@ -40,9 +20,6 @@ function validate({ series, aliens, episodes = [] }) {
   for (const a of aliens) {
     for (const id of Object.keys(a.mainCast || {})) {
       if (!ids.has(id)) throw new Error(`${a.name}: unknown series "${id}"`);
-    }
-    for (const [id, level] of Object.entries(a.presence || {})) {
-      if (![0, 1, 2, 3].includes(level)) throw new Error(`${a.name}: bad level ${level} for ${id}`);
     }
     if (!(a.quadrant in QUADRANT_COLOURS)) throw new Error(`${a.name}: unknown quadrant "${a.quadrant}"`);
   }
@@ -58,63 +35,25 @@ function validate({ series, aliens, episodes = [] }) {
   }
 }
 
-function rank(aliens) {
-  const levels = (a) => Object.values(a.presence).filter((l) => l > 0);
-  const score = (a) => levels(a).length * 10 + levels(a).reduce((x, y) => x + y, 0);
-  return [...aliens].sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name));
-}
-
-function renderSvg({ series, aliens }) {
-  const rows = rank(aliens);
-  const cell = 34, left = 120, top = 70, right = 140;
-  const width = left + series.length * cell + right;
-  const height = top + rows.length * cell + 20;
-  const out = [];
-  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Alien species by Star Trek series">`);
-  series.forEach((s, i) => {
-    const x = left + i * cell + cell / 2;
-    const tip = `${s.name} (${s.start}–${s.end ?? 'present'})`;
-    out.push(`<g class="tap" tabindex="0" data-tip="${esc(tip)}"><rect class="hit" x="${x - cell / 2}" y="0" width="${cell}" height="${top}"/><text class="col" x="${x}" y="${top - 12}" text-anchor="middle"><title>${esc(tip)}</title>${esc(s.id)}</text></g>`);
-  });
-  rows.forEach((a, r) => {
-    const y = top + r * cell + cell / 2;
-    const colour = QUADRANT_COLOURS[a.quadrant];
-    if (r % 2 === 0) out.push(`<rect class="band" x="0" y="${y - cell / 2}" width="${width}" height="${cell}"/>`);
-    const where = series.filter((s) => s.id in a.presence).map((s) => `${s.id} (${a.presence[s.id] ? LEVEL_LABEL[a.presence[s.id]] : 'mentioned only'})`).join(', ');
-    out.push(`<g class="tap" tabindex="0" data-tip="${esc(`${a.name}: ${where}`)}"><rect class="hit" x="0" y="${y - cell / 2}" width="${left}" height="${cell}"/><text class="row" x="${left - 10}" y="${y}" text-anchor="end" dominant-baseline="middle">${esc(a.name)}</text></g>`);
-    series.forEach((s, i) => {
-      const level = a.presence[s.id];
-      const c = a.counts?.[s.id];
-      const cx = left + i * cell + cell / 2;
-      const tally = c ? ` (seen in ${c.seen} of ${c.total} episodes${c.mentioned ? `, mentioned only in ${c.mentioned} more` : ''}${a.mainCast?.[s.id] ? `; main cast: ${a.mainCast[s.id]}` : ''})` : '';
-      const tip = level ? `${a.name} in ${s.name}: ${LEVEL_LABEL[level]}${tally}`
-        : level === 0 ? `${a.name} in ${s.name}: mentioned, never seen${tally}` : `${a.name} not in ${s.name}`;
-      const dot = level
-        ? `<circle cx="${cx}" cy="${y}" r="${4 + level * 3}" fill="${colour}" fill-opacity="${0.35 + level * 0.2}"/>`
-        : level === 0 ? `<circle class="named" cx="${cx}" cy="${y}" r="4" stroke="${colour}"/>`
-          : `<circle class="empty" cx="${cx}" cy="${y}" r="2"/>`;
-      out.push(`<g class="tap" tabindex="0" data-tip="${esc(tip)}"><title>${esc(tip)}</title><rect class="hit" x="${cx - cell / 2}" y="${y - cell / 2}" width="${cell}" height="${cell}"/>${dot}</g>`);
-    });
-    const n = Object.values(a.presence).filter((l) => l > 0).length;
-    const bx = left + series.length * cell + 12;
-    out.push(`<rect x="${bx}" y="${y - 6}" width="${n * 8}" height="12" rx="3" fill="${colour}" fill-opacity="0.7"/>`);
-    out.push(`<text class="count" x="${bx + n * 8 + 6}" y="${y}" dominant-baseline="middle">${n}</text>`);
-  });
-  out.push(`<text class="col" x="${left + series.length * cell + 12}" y="${top - 12}">series</text>`);
-  out.push('</svg>');
-  return out.join('\n');
-}
-
 // The chart code as a script defining EpisodeChart and the objects for the other charts, and its data as JSON that can't close the script element early.
 const inline = (name, file) => `const ${name} = (() => { const module = {};\n${fs.readFileSync(path.join(__dirname, 'lib', file), 'utf8')}\nreturn module.exports; })();`;
-const chartScript = () => `${inline('EpisodeChart', 'episode-chart.js')}\nconst require = () => EpisodeChart;\n${inline('SeasonChart', 'season-chart.js')}\n${inline('PairChart', 'pair-chart.js')}\n${inline('VarietyChart', 'variety-chart.js')}\n${inline('AbsenceChart', 'absence-chart.js')}\n${inline('MentionChart', 'mention-chart.js')}\n${inline('QuadrantChart', 'quadrant-chart.js')}\n${inline('LeaningChart', 'leaning-chart.js')}`;
-const chartData = (data) => JSON.stringify(packEpisodes(data, QUADRANT_COLOURS)).replace(/</g, '\\u003c');
+const chartScript = () => `${inline('EpisodeChart', 'episode-chart.js')}\nconst require = () => EpisodeChart;\n${inline('SeriesChart', 'series-chart.js')}\n${inline('SeasonChart', 'season-chart.js')}\n${inline('PairChart', 'pair-chart.js')}\n${inline('VarietyChart', 'variety-chart.js')}\n${inline('AbsenceChart', 'absence-chart.js')}\n${inline('MentionChart', 'mention-chart.js')}\n${inline('QuadrantChart', 'quadrant-chart.js')}\n${inline('LeaningChart', 'leaning-chart.js')}`;
+const chartData = (packed) => JSON.stringify(packed).replace(/</g, '\\u003c');
+
+// Minifies the page's CSS and scripts. The JSON data is already compact, and has a type, so it is left alone.
+const minify = (code, loader) => esbuild.transformSync(code, { loader, minify: true, charset: 'utf8' }).code.trim();
+const minifyPage = (html) => html
+  .replace(/<style>([\s\S]*?)<\/style>/g, (_, css) => `<style>${minify(css, 'css')}</style>`)
+  .replace(/<script>([\s\S]*?)<\/script>/g, (_, js) => `<script>${minify(js, 'js')}</script>`);
 
 function renderPage(data) {
+  const packed = packEpisodes(data, QUADRANT_COLOURS);
+  // The size of the first chart, to keep its place until the script draws it.
+  const { width, height } = layoutSeries(unpackEpisodes(packed));
   const legend = Object.entries(QUADRANT_COLOURS)
     .map(([q, c]) => `<span><i style="background:${c}"></i>${q === '—' ? 'Extra-dimensional' : `${q} Quadrant`}</span>`)
     .join('');
-  return `<!DOCTYPE html>
+  return minifyPage(`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -139,8 +78,6 @@ function renderPage(data) {
   svg .hit { fill: transparent; }
   svg .cursor { fill: var(--muted); fill-opacity: .25; }
   .scroll svg { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
-  svg .tap { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
-  svg .tap.on .hit, svg .tap:focus-visible .hit { fill: var(--muted); fill-opacity: .25; }
   .scroll:has(.keys:focus) { outline: 2px solid var(--fg); outline-offset: 2px; }
   .chart { display: flex; width: max-content; }
   .chart svg { flex: none; }
@@ -156,6 +93,7 @@ function renderPage(data) {
   .tools button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
   .scroll { overflow-x: auto; }
   .scroll svg { width: auto; max-width: none; }
+  .chart.fit, .fit .plot { width: 100%; }
   svg .year { font-size: 10px; fill: var(--muted); }
   svg .break { stroke: var(--muted); stroke-opacity: .5; }
   .seasons .cursor, .pairs .cursor, .absences .cursor, .quadrants .cursor, .leaning .cursor { fill: none; stroke: var(--fg); stroke-width: 2; }
@@ -210,7 +148,7 @@ function renderPage(data) {
 </div>
 <section class="view" data-view="series">
 <p class="note">Bigger dots mean a bigger role, worked out from the episodes a species is seen in: occasional (1–2 episodes), recurring (3 or more), or central (at least half the series' episodes, or a main-cast character). A hollow ring means the species is only mentioned in that series: named in dialogue or shown on a display, never seen.</p>
-${renderSvg(data)}
+<div class="scroll" data-chart="series" style="aspect-ratio:${width}/${height}"><noscript>The charts need JavaScript.</noscript></div>
 </section>
 <section class="view" data-view="seasons" hidden>
 <p class="note">Each cell is one season, shaded by the share of its episodes the species is seen in: few<span class="scale"></span>all. A hollow ring means the species is only mentioned that season. The count on the right is episodes seen in. TOS season 0 is its pilot, <i>The Cage</i>.</p>
@@ -250,29 +188,28 @@ ${renderSvg(data)}
 <footer>Episode data (episode lists, air dates, in-universe years and species) comes from <a href="https://memory-alpha.fandom.com/">Memory Alpha</a>, used under the <a href="https://creativecommons.org/licenses/by-nc/4.0/">Creative Commons Attribution-NonCommercial</a> licence. This is a non-commercial fan project and is not affiliated with Memory Alpha, Fandom, CBS Studios or Paramount. Star Trek and related marks are trademarks of CBS Studios Inc.</footer>
 <div id="info" aria-live="polite">Tap a dot, species name, series, season or episode for details.</div>
 </main>
-<script type="application/json" id="episodes">${chartData(data)}</script>
+<script type="application/json" id="episodes">${chartData(packed)}</script>
 <script>
 ${chartScript()}
 </script>
 <script>
   const info = document.getElementById('info');
   const hint = info.textContent;
-  let on;
   document.querySelector('.views').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.getAttribute('aria-selected') === 'true') return;
     // The details are about the view being left, so clear them along with its selection.
-    show(null);
     for (const chart of Object.values(drawn)) chart.clear();
     info.textContent = hint;
     document.querySelectorAll('.views button').forEach((x) => x.setAttribute('aria-selected', x === b));
     document.querySelectorAll('.view').forEach((v) => { v.hidden = v.dataset.view !== b.dataset.view; });
     drawCharts();
   });
-  const show = (g) => { if (on) on.classList.remove('on'); on = g; if (!g) return; g.classList.add('on'); info.textContent = g.dataset.tip; };
   const hover = matchMedia('(hover: hover)').matches;
   let episodes, seasons, years;
   // How to draw each chart that isn't a list of episodes. They fit most screens at one size, so they have no zoom.
   const others = {
+    // Always shows every series, so the filter and the other tools don't apply to it.
+    series: { layout: () => SeriesChart.layoutSeries(episodes), render: SeriesChart.renderSeries, describe: SeriesChart.describeSeries, fixed: true },
     seasons: { layout: () => SeasonChart.layoutSeasons(seasons ??= SeasonChart.groupSeasons(episodes), shown), render: SeasonChart.renderSeasons, describe: SeasonChart.describeSeason },
     pairs: { layout: () => PairChart.layoutPairs(episodes, shown), render: PairChart.renderPairs, describe: PairChart.describePair },
     variety: { layout: () => VarietyChart.layoutVariety(episodes, shown), render: VarietyChart.renderVariety, describe: VarietyChart.describeVariety },
@@ -288,7 +225,7 @@ ${chartScript()}
   // Draws the charts in the open view, which can have more than one.
   function drawCharts() {
     const boxes = document.querySelectorAll('.view:not([hidden]) [data-chart]');
-    tools.hidden = !boxes.length;
+    tools.hidden = others[boxes[0].dataset.chart]?.fixed;
     // These aren't coloured by quadrant.
     document.querySelector('.legend').hidden = ['pairs', 'variety'].includes(boxes[0]?.dataset.chart);
     tools.querySelector('[aria-label="Scale"]').hidden = ![...boxes].some((x) => x.dataset.chart === 'leaning');
@@ -313,7 +250,7 @@ ${chartScript()}
     const order = box.dataset.chart, was = drawn[order];
     const kind = others[order] || { layout: () => EpisodeChart.layoutChart(episodes, order, shown), render: EpisodeChart.renderChart, describe: EpisodeChart.describe };
     tools.querySelector('[aria-label="Zoom"]').hidden = order in others;
-    if (was && was.zoom === shown.zoom && was.even === shown.even && String(was.series) === String(shown.series)) return;
+    if (was && (kind.fixed || (was.zoom === shown.zoom && was.even === shown.even && String(was.series) === String(shown.series)))) return;
     episodes ??= EpisodeChart.unpackEpisodes(JSON.parse(document.getElementById('episodes').textContent));
     const chart = kind.layout(box.clientWidth);
     const scroll = was && !kind.placeIn ? EpisodeChart.scrollFor(was.chart, chart, box.scrollLeft, box.clientWidth, was.at) : 0;
@@ -377,15 +314,11 @@ ${chartScript()}
       if (!at) info.textContent = hint;
     }
   }
-  document.querySelectorAll('svg').forEach((svg) => {
-    svg.addEventListener('click', (e) => show(e.target.closest('.tap')));
-    svg.addEventListener('focusin', (e) => show(e.target.closest('.tap')));
-    if (hover) svg.addEventListener('mouseover', (e) => { const g = e.target.closest('.tap'); if (g) show(g); });
-  });
+  drawCharts();
 </script>
 </body>
 </html>
-`;
+`);
 }
 
 function build(outDir = path.join(ROOT, 'dist')) {
@@ -398,4 +331,4 @@ function build(outDir = path.join(ROOT, 'dist')) {
 
 if (require.main === module) console.log(`Wrote ${path.relative(ROOT, build())}`);
 
-module.exports = { loadData, derivePresence, validate, rank, orderEpisodes, renderSvg, renderPage, build };
+module.exports = { loadData, validate, orderEpisodes, renderPage, build };
