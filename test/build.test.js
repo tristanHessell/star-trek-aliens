@@ -34,9 +34,9 @@ test('orders episodes by air date and in-universe year', () => {
   for (let i = 1; i < universe.length; i++) assert.ok(universe[i - 1].year <= universe[i].year);
 });
 
-test('page has all five views', () => {
+test('page has all seven views', () => {
   const html = renderPage(loadData());
-  for (const v of ['series', 'seasons', 'aired', 'universe', 'pairs']) assert.ok(html.includes(`<section class="view" data-view="${v}"`), v);
+  for (const v of ['series', 'seasons', 'aired', 'universe', 'pairs', 'variety', 'absences']) assert.ok(html.includes(`<section class="view" data-view="${v}"`), v);
 });
 
 test('page credits Memory Alpha and its licence', () => {

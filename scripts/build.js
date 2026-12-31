@@ -1,4 +1,4 @@
-// Generates dist/index.html: matrices of alien species × Star Trek series, × seasons, × individual episodes, and × each other.
+// Generates dist/index.html: matrices of alien species × Star Trek series, × seasons, × individual episodes, and × each other, with charts of variety and absences.
 const fs = require('node:fs');
 const path = require('node:path');
 const { ZOOMS, esc, orderEpisodes, packEpisodes } = require('./lib/episode-chart');
@@ -105,9 +105,9 @@ function renderSvg({ series, aliens }) {
   return out.join('\n');
 }
 
-// The chart code as a script defining EpisodeChart, SeasonChart and PairChart, and its data as JSON that can't close the script element early.
+// The chart code as a script defining EpisodeChart and the objects for the other charts, and its data as JSON that can't close the script element early.
 const inline = (name, file) => `const ${name} = (() => { const module = {};\n${fs.readFileSync(path.join(__dirname, 'lib', file), 'utf8')}\nreturn module.exports; })();`;
-const chartScript = () => `${inline('EpisodeChart', 'episode-chart.js')}\nconst require = () => EpisodeChart;\n${inline('SeasonChart', 'season-chart.js')}\n${inline('PairChart', 'pair-chart.js')}`;
+const chartScript = () => `${inline('EpisodeChart', 'episode-chart.js')}\nconst require = () => EpisodeChart;\n${inline('SeasonChart', 'season-chart.js')}\n${inline('PairChart', 'pair-chart.js')}\n${inline('VarietyChart', 'variety-chart.js')}\n${inline('AbsenceChart', 'absence-chart.js')}`;
 const chartData = (data) => JSON.stringify(packEpisodes(data, QUADRANT_COLOURS)).replace(/</g, '\\u003c');
 
 function renderPage(data) {
@@ -158,10 +158,15 @@ function renderPage(data) {
   .scroll svg { width: auto; max-width: none; }
   svg .year { font-size: 10px; fill: var(--muted); }
   svg .break { stroke: var(--muted); stroke-opacity: .5; }
-  .seasons .cursor, .pairs .cursor { fill: none; stroke: var(--fg); stroke-width: 2; }
+  .seasons .cursor, .pairs .cursor, .absences .cursor { fill: none; stroke: var(--fg); stroke-width: 2; }
   .scale { display: inline-block; width: 80px; height: 10px; margin: 0 .4em; border-radius: 2px; background: linear-gradient(to right, color-mix(in srgb, var(--fg) 15%, transparent), var(--fg)); }
   .scale.diverging { width: 120px; background: linear-gradient(to right, var(--less), var(--mid), var(--more)); }
   svg .self { fill: none; stroke: var(--muted); stroke-opacity: .4; }
+  svg .each { fill: var(--muted); fill-opacity: .4; }
+  svg .average { fill: none; stroke: var(--more); stroke-width: 2.5; stroke-linejoin: round; }
+  .variety text { paint-order: stroke; stroke: var(--bg); stroke-width: 5px; }
+  .variety .cursor { stroke: var(--muted); stroke-opacity: .6; }
+  svg .gone { stroke-width: 1.5; stroke-opacity: .55; }
   svg .few { fill: var(--muted); }
   .legend[hidden] { display: none; }
   svg .tick { fill: var(--muted); }
@@ -182,6 +187,8 @@ function renderPage(data) {
   <button role="tab" data-view="aired" aria-selected="false">Episodes by air date</button>
   <button role="tab" data-view="universe" aria-selected="false">Episodes in-universe</button>
   <button role="tab" data-view="pairs" aria-selected="false">Species together</button>
+  <button role="tab" data-view="variety" aria-selected="false">Variety over time</button>
+  <button role="tab" data-view="absences" aria-selected="false">Debuts and absences</button>
 </div>
 <div class="legend">${legend}</div>
 <div class="tools" hidden>
@@ -209,6 +216,14 @@ ${renderSvg(data)}
 <p class="note">Across all series, this mostly shows which species share a series. Pick one series to see who meets within it.</p>
 <div class="scroll" data-chart="pairs"></div>
 </section>
+<section class="view" data-view="variety" hidden>
+<p class="note">How many of the ${data.aliens.length} species in these charts are seen in each episode, in the order they first aired. Each dot is an episode; the line is the average of the 25 episodes around it. Labels at the top mark where each series starts. Several series often aired at once, so pick one to follow it alone.</p>
+<div class="scroll" data-chart="variety"></div>
+</section>
+<section class="view" data-view="absences" hidden>
+<p class="note">When each species was seen, by air date, in order of first appearance. Bars are stretches with no break of more than a year; thin lines are the gaps between them. In the shaded years there were no episodes at all, so nobody could appear. The number on the right is the most episodes missed in one gap. With some series picked, first appearances and absences are within those series.</p>
+<div class="scroll" data-chart="absences"></div>
+</section>
 <footer>Episode data (episode lists, air dates, in-universe years and species) comes from <a href="https://memory-alpha.fandom.com/">Memory Alpha</a>, used under the <a href="https://creativecommons.org/licenses/by-nc/4.0/">Creative Commons Attribution-NonCommercial</a> licence. This is a non-commercial fan project and is not affiliated with Memory Alpha, Fandom, CBS Studios or Paramount. Star Trek and related marks are trademarks of CBS Studios Inc.</footer>
 <div id="info" aria-live="polite">Tap a dot, species name, series, season or episode for details.</div>
 </main>
@@ -228,11 +243,13 @@ ${chartScript()}
   });
   const show = (g) => { if (on) on.classList.remove('on'); on = g; if (!g) return; g.classList.add('on'); info.textContent = g.dataset.tip; };
   const hover = matchMedia('(hover: hover)').matches;
-  let episodes, seasons;
+  let episodes, seasons, years;
   // How to draw each chart that isn't a list of episodes. They fit most screens at one size, so they have no zoom.
   const others = {
     seasons: { layout: () => SeasonChart.layoutSeasons(seasons ??= SeasonChart.groupSeasons(episodes), shown), render: SeasonChart.renderSeasons, describe: SeasonChart.describeSeason },
     pairs: { layout: () => PairChart.layoutPairs(episodes, shown), render: PairChart.renderPairs, describe: PairChart.describePair },
+    variety: { layout: () => VarietyChart.layoutVariety(episodes, shown), render: VarietyChart.renderVariety, describe: VarietyChart.describeVariety },
+    absences: { layout: () => AbsenceChart.layoutAbsences(years ??= AbsenceChart.groupYears(episodes), shown), render: AbsenceChart.renderAbsences, describe: AbsenceChart.describeAbsence },
   };
   const shown = { zoom: 0, series: [] }, drawn = {};
   const tools = document.querySelector('.tools');
@@ -252,8 +269,8 @@ ${chartScript()}
   // Draws a chart when its tab is opened, unless it is already drawn at this zoom and for these series.
   function drawChart(box) {
     tools.hidden = !box;
-    // The matrix of pairs isn't coloured by quadrant.
-    document.querySelector('.legend').hidden = box?.dataset.chart === 'pairs';
+    // These aren't coloured by quadrant.
+    document.querySelector('.legend').hidden = ['pairs', 'variety'].includes(box?.dataset.chart);
     if (!box) return;
     const order = box.dataset.chart, was = drawn[order];
     const kind = others[order] || { layout: () => EpisodeChart.layoutChart(episodes, order, shown), render: EpisodeChart.renderChart, describe: EpisodeChart.describe };
