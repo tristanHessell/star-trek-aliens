@@ -1,4 +1,4 @@
-// Generates dist/index.html: matrices of alien species × Star Trek series, × seasons, × individual episodes, and × each other, with charts of variety and absences.
+// Generates dist/index.html: matrices of alien species × Star Trek series, × seasons, × individual episodes, and × each other, with charts of variety, absences, mentions and quadrants.
 const fs = require('node:fs');
 const path = require('node:path');
 const { ZOOMS, esc, orderEpisodes, packEpisodes } = require('./lib/episode-chart');
@@ -107,7 +107,7 @@ function renderSvg({ series, aliens }) {
 
 // The chart code as a script defining EpisodeChart and the objects for the other charts, and its data as JSON that can't close the script element early.
 const inline = (name, file) => `const ${name} = (() => { const module = {};\n${fs.readFileSync(path.join(__dirname, 'lib', file), 'utf8')}\nreturn module.exports; })();`;
-const chartScript = () => `${inline('EpisodeChart', 'episode-chart.js')}\nconst require = () => EpisodeChart;\n${inline('SeasonChart', 'season-chart.js')}\n${inline('PairChart', 'pair-chart.js')}\n${inline('VarietyChart', 'variety-chart.js')}\n${inline('AbsenceChart', 'absence-chart.js')}`;
+const chartScript = () => `${inline('EpisodeChart', 'episode-chart.js')}\nconst require = () => EpisodeChart;\n${inline('SeasonChart', 'season-chart.js')}\n${inline('PairChart', 'pair-chart.js')}\n${inline('VarietyChart', 'variety-chart.js')}\n${inline('AbsenceChart', 'absence-chart.js')}\n${inline('MentionChart', 'mention-chart.js')}\n${inline('QuadrantChart', 'quadrant-chart.js')}`;
 const chartData = (data) => JSON.stringify(packEpisodes(data, QUADRANT_COLOURS)).replace(/</g, '\\u003c');
 
 function renderPage(data) {
@@ -158,7 +158,7 @@ function renderPage(data) {
   .scroll svg { width: auto; max-width: none; }
   svg .year { font-size: 10px; fill: var(--muted); }
   svg .break { stroke: var(--muted); stroke-opacity: .5; }
-  .seasons .cursor, .pairs .cursor, .absences .cursor { fill: none; stroke: var(--fg); stroke-width: 2; }
+  .seasons .cursor, .pairs .cursor, .absences .cursor, .quadrants .cursor { fill: none; stroke: var(--fg); stroke-width: 2; }
   .scale { display: inline-block; width: 80px; height: 10px; margin: 0 .4em; border-radius: 2px; background: linear-gradient(to right, color-mix(in srgb, var(--fg) 15%, transparent), var(--fg)); }
   .scale.diverging { width: 120px; background: linear-gradient(to right, var(--less), var(--mid), var(--more)); }
   svg .self { fill: none; stroke: var(--muted); stroke-opacity: .4; }
@@ -167,6 +167,7 @@ function renderPage(data) {
   .variety text { paint-order: stroke; stroke: var(--bg); stroke-width: 5px; }
   .variety .cursor { stroke: var(--muted); stroke-opacity: .6; }
   svg .gone { stroke-width: 1.5; stroke-opacity: .55; }
+  svg .part { font-size: 11px; font-weight: 600; }
   svg .few { fill: var(--muted); }
   .legend[hidden] { display: none; }
   svg .tick { fill: var(--muted); }
@@ -189,6 +190,8 @@ function renderPage(data) {
   <button role="tab" data-view="pairs" aria-selected="false">Species together</button>
   <button role="tab" data-view="variety" aria-selected="false">Variety over time</button>
   <button role="tab" data-view="absences" aria-selected="false">Debuts and absences</button>
+  <button role="tab" data-view="mentions" aria-selected="false">Seen or mentioned</button>
+  <button role="tab" data-view="quadrants" aria-selected="false">Quadrant mix</button>
 </div>
 <div class="legend">${legend}</div>
 <div class="tools" hidden>
@@ -224,6 +227,14 @@ ${renderSvg(data)}
 <p class="note">When each species was seen, by air date, in order of first appearance. Bars are stretches with no break of more than a year; thin lines are the gaps between them. In the shaded years there were no episodes at all, so nobody could appear. The number on the right is the most episodes missed in one gap. With some series picked, first appearances and absences are within those series.</p>
 <div class="scroll" data-chart="absences"></div>
 </section>
+<section class="view" data-view="mentions" hidden>
+<p class="note">How often each species is on screen or only talked about. Filled bars count the episodes it is seen in; hollow bars, the episodes that mention it without showing it. The number on the right is the share of its episodes that only mention it, with the most talked-about species first.</p>
+<div class="scroll" data-chart="mentions"></div>
+</section>
+<section class="view" data-view="quadrants" hidden>
+<p class="note">Where each series' species come from. An appearance is one species seen in one episode, so main characters' species weigh the most. Species count towards their home quadrant wherever they are met: Voyager's Vulcan and half-Klingon officers still count as Alpha and Beta.</p>
+<div class="scroll" data-chart="quadrants"></div>
+</section>
 <footer>Episode data (episode lists, air dates, in-universe years and species) comes from <a href="https://memory-alpha.fandom.com/">Memory Alpha</a>, used under the <a href="https://creativecommons.org/licenses/by-nc/4.0/">Creative Commons Attribution-NonCommercial</a> licence. This is a non-commercial fan project and is not affiliated with Memory Alpha, Fandom, CBS Studios or Paramount. Star Trek and related marks are trademarks of CBS Studios Inc.</footer>
 <div id="info" aria-live="polite">Tap a dot, species name, series, season or episode for details.</div>
 </main>
@@ -250,6 +261,9 @@ ${chartScript()}
     pairs: { layout: () => PairChart.layoutPairs(episodes, shown), render: PairChart.renderPairs, describe: PairChart.describePair },
     variety: { layout: () => VarietyChart.layoutVariety(episodes, shown), render: VarietyChart.renderVariety, describe: VarietyChart.describeVariety },
     absences: { layout: () => AbsenceChart.layoutAbsences(years ??= AbsenceChart.groupYears(episodes), shown), render: AbsenceChart.renderAbsences, describe: AbsenceChart.describeAbsence },
+    mentions: { layout: () => MentionChart.layoutMentions(episodes, shown), render: MentionChart.renderMentions, describe: MentionChart.describeMentions },
+    quadrants: { layout: () => QuadrantChart.layoutQuadrants(episodes, shown), render: QuadrantChart.renderQuadrants, describe: QuadrantChart.describeQuadrants,
+      locate: QuadrantChart.locatePart, boxOf: QuadrantChart.partBox },
   };
   const shown = { zoom: 0, series: [] }, drawn = {};
   const tools = document.querySelector('.tools');
@@ -295,7 +309,7 @@ ${chartScript()}
       if (!at) return;
       cursor = cursors[at.col === -1 ? 0 : 1];
       cursor.setAttribute('visibility', 'visible');
-      for (const [k, v] of Object.entries(EpisodeChart.boxOf(chart, at))) cursor.setAttribute(k, v);
+      for (const [k, v] of Object.entries((kind.boxOf || EpisodeChart.boxOf)(chart, at))) cursor.setAttribute(k, v);
       info.textContent = kind.describe(chart, at);
     };
     // Scrolls sideways to the selected dot, clear of the names.
@@ -316,7 +330,7 @@ ${chartScript()}
       const r = svg.getBoundingClientRect(), scale = chart.width / r.width;
       // Over the names, which stay put while the plot scrolls beneath them, measure from their own edge.
       const n = names.getBoundingClientRect(), left = e.clientX < n.right ? n.left : r.left;
-      return EpisodeChart.locate(chart, (e.clientX - left) * scale, (e.clientY - r.top) * scale, snap * scale);
+      return (kind.locate || EpisodeChart.locate)(chart, (e.clientX - left) * scale, (e.clientY - r.top) * scale, snap * scale);
     };
     svg.addEventListener('click', (e) => { select(under(e, EpisodeChart.SNAP)); near = at?.col; revealDot(); });
     if (hover) svg.addEventListener('mousemove', (e) => { const p = under(e, 0); if (p && (p.row !== at?.row || p.col !== at?.col)) { select(p); near = p.col; } });
