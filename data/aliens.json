@@ -1,6 +1,7 @@
 {
   "_note": "Species shown in the charts and their home quadrant. Levels per series are worked out from data/episodes.json by scripts/build.js. mainCast raises a series to main cast / central for main characters who are in only part of a run, so are seen in fewer than half its episodes.",
   "aliens": [
+    {"name": "Human",      "quadrant": "Alpha"},
     {"name": "Vulcan",     "quadrant": "Alpha"},
     {"name": "Klingon",    "quadrant": "Beta"},
     {"name": "Romulan",    "quadrant": "Beta"},
