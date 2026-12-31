@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # No npm ci: the scripts and tests have no dependencies. The cache starts empty, so every page is current.
+      # The fetch has no dependencies, so they are installed later, for the build. The cache starts empty, so every page is current.
       - name: Fetch
         run: npm run fetch
       - name: Compare
@@ -46,7 +46,9 @@ jobs:
           if git diff --quiet -- data/episodes.json; then echo "changed=false"; else echo "changed=true"; fi >> "$GITHUB_OUTPUT"
       # Pull requests opened with the workflow's own token don't start CI, so test here.
       - name: Test and build
+        # Without install scripts, which the build doesn't need and which would add the commit hooks.
         run: |
+          npm ci --ignore-scripts
           npm test
           npm run build
       - name: Open or update the pull request
