@@ -1,4 +1,4 @@
-// Generates dist/index.html, with its icons: matrices of alien species × Star Trek series, × seasons, × individual episodes, and × each other, with charts of variety, absences, mentions and quadrants.
+// Generates dist/index.html, with its icons and link preview image: matrices of alien species × Star Trek series, × seasons, × individual episodes, and × each other, with charts of variety, absences, mentions and quadrants.
 const fs = require('node:fs');
 const path = require('node:path');
 const esbuild = require('esbuild');
@@ -6,8 +6,9 @@ const { ZOOMS, esc, orderEpisodes, packEpisodes, unpackEpisodes } = require('./l
 const { layoutSeries } = require('./lib/series-chart');
 
 const ROOT = path.join(__dirname, '..');
-// The page's icons, copied from assets/ to sit beside it. apple-touch-icon.png is icon.svg on a dark square, for phones' home screens.
-const ICONS = ['icon.svg', 'apple-touch-icon.png'];
+// The page's images, copied from assets/ to sit beside it. apple-touch-icon.png is icon.svg on a dark square, for phones' home screens.
+// preview.png is shown with links to the page.
+const IMAGES = ['icon.svg', 'apple-touch-icon.png', 'preview.png'];
 const QUADRANT_COLOURS = { Alpha: '#3b82f6', Beta: '#dc2626', Gamma: '#16a34a', Delta: '#d97706', '—': '#8b5cf6' };
 
 const SITE = {
@@ -85,6 +86,15 @@ function renderPage(data) {
 <meta name="description" content="${esc(SITE.description)}">
 <link rel="canonical" href="${SITE.url}" />
 <script type="application/ld+json">${structuredData()}</script>
+<meta property="og:type" content="website">
+<meta property="og:title" content="${esc(SITE.name)}">
+<meta property="og:description" content="${esc(SITE.description)}">
+<meta property="og:url" content="${SITE.url}">
+<meta property="og:image" content="${SITE.url}preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A chart of dots showing how big a role species such as Vulcans, Klingons and Borg play in each Star Trek series.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(prefers-color-scheme: ${t})" content="${c}">`).join('\n')}
@@ -404,7 +414,7 @@ function build(outDir = path.join(ROOT, 'dist')) {
   validate(data);
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'index.html'), renderPage(data));
-  for (const icon of ICONS) fs.copyFileSync(path.join(ROOT, 'assets', icon), path.join(outDir, icon));
+  for (const image of IMAGES) fs.copyFileSync(path.join(ROOT, 'assets', image), path.join(outDir, image));
   return path.join(outDir, 'index.html');
 }
 

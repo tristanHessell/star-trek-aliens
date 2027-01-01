@@ -69,6 +69,23 @@ test('minifies the scripts and styles but keeps every chart', () => {
   for (const [, name] of html.matchAll(/data-chart="(\w+)"/g)) assert.ok(name === 'aired' || name === 'universe' || scripts[2].includes(`${name}:{layout`), name);
 });
 
+test('link preview has a title, description, URL and an image of the stated size', (t) => {
+  const fs = require('node:fs'), path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'aliens-'));
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  const html = fs.readFileSync(build(dir), 'utf8'), head = html.slice(0, html.indexOf('</head>'));
+  const og = Object.fromEntries([...head.matchAll(/<meta property="og:([^"]+)" content="([^"]+)">/g)].map((m) => [m[1], m[2]]));
+  const site = 'https://tristanhessell.github.io/star-trek-aliens/';
+  assert.ok(og.title && og.description && og['image:alt']);
+  assert.strictEqual(og.url, site);
+  assert.ok(head.includes('<meta name="twitter:card" content="summary_large_image">'));
+  // Previews need the image's full address. It has to be a file the build publishes.
+  assert.ok(og.image.startsWith(site));
+  const png = fs.readFileSync(path.join(dir, og.image.slice(site.length)));
+  assert.strictEqual(png.toString('latin1', 1, 4), 'PNG');
+  assert.deepStrictEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [+og['image:width'], +og['image:height']]);
+});
+
 test('build writes every icon the page uses', (t) => {
   const fs = require('node:fs'), path = require('node:path');
   const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'aliens-'));
