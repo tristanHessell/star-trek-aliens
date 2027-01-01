@@ -10,6 +10,10 @@ const ROOT = path.join(__dirname, '..');
 const ICONS = ['icon.svg', 'apple-touch-icon.png'];
 const QUADRANT_COLOURS = { Alpha: '#3b82f6', Beta: '#dc2626', Gamma: '#16a34a', Delta: '#d97706', '—': '#8b5cf6' };
 
+// The page's background in each theme, also used for the browser's toolbar.
+const BACKGROUNDS = { light: '#fff', dark: '#111827' };
+const DARK = `color-scheme: dark; --fg: #e5e7eb; --muted: #9ca3af; --band: #1f2937; --bg: ${BACKGROUNDS.dark}; --mid: #374151;`;
+
 function loadData(root = ROOT) {
   const series = JSON.parse(fs.readFileSync(path.join(root, 'data/series.json'), 'utf8'));
   const { aliens } = JSON.parse(fs.readFileSync(path.join(root, 'data/aliens.json'), 'utf8'));
@@ -65,13 +69,35 @@ function renderPage(data) {
 <link rel="canonical" href="https://tristanhessell.github.io/star-trek-aliens/" />
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(prefers-color-scheme: ${t})" content="${c}">`).join('\n')}
+<script>
+  // Sets the theme, and remembers it if asked to. Runs before the page is drawn, so a saved theme doesn't flash the other one first.
+  // Without data-theme, the page follows the device's setting.
+  const THEME_KEY = 'star-trek-aliens-theme', BACKGROUNDS = ${JSON.stringify(BACKGROUNDS)};
+  function setTheme(theme, save) {
+    const root = document.documentElement;
+    if (theme in BACKGROUNDS) root.dataset.theme = theme;
+    else delete root.dataset.theme;
+    for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = BACKGROUNDS[root.dataset.theme || (m.media.includes('dark') ? 'dark' : 'light')];
+    // Storage can be blocked, in which case the choice lasts until the page is closed.
+    if (save) try { localStorage.setItem(THEME_KEY, theme); } catch {}
+  }
+  try { setTheme(localStorage.getItem(THEME_KEY)); } catch {}
+</script>
 <style>
-  :root { color-scheme: light dark; --fg: #1f2937; --muted: #6b7280; --band: #f3f4f6; --bg: #fff; --mid: #e5e7eb; --more: #0891b2; --less: #db2777; }
-  @media (prefers-color-scheme: dark) { :root { --fg: #e5e7eb; --muted: #9ca3af; --band: #1f2937; --bg: #111827; --mid: #374151; } }
+  :root { color-scheme: light; --fg: #1f2937; --muted: #6b7280; --band: #f3f4f6; --bg: ${BACKGROUNDS.light}; --mid: #e5e7eb; --more: #0891b2; --less: #db2777; }
+  :root[data-theme="dark"] { ${DARK} }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme]) { ${DARK} } }
   body { margin: 0; padding: 2rem; font: 15px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
   main { max-width: 960px; margin: auto; }
-  h1 { display: flex; align-items: center; gap: .6rem; margin: 0 0 .25rem; font-size: 1.6rem; line-height: 1.25; }
+  h1 { display: flex; align-items: center; gap: .6rem; font-size: 1.6rem; line-height: 1.25; }
   h1 img { flex: none; width: 1.75em; height: 1.75em; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: .25rem; }
+  header h1 { margin: 0; }
+  .theme { display: flex; border: 1px solid var(--muted); border-radius: 8px; overflow: hidden; }
+  .theme button { font: inherit; font-size: 13px; min-height: 34px; padding: .25rem .7rem; border: 0; background: none; color: var(--fg); cursor: pointer; }
+  .theme button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+  .theme button:focus-visible { outline: 2px solid var(--more); outline-offset: -3px; }
   p { color: var(--muted); margin: 0 0 1rem; }
   .legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 13px; color: var(--muted); margin-bottom: 1rem; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
@@ -132,10 +158,14 @@ function renderPage(data) {
   #info { position: sticky; bottom: 0; z-index: 2; margin: 1rem 0 0; padding: .75rem 1rem; border-radius: 8px; background: var(--band); color: var(--fg); min-height: 1.5em; max-height: 35vh; overflow-y: auto; box-shadow: 0 -2px 8px rgb(0 0 0 / .15); }
   @media (max-width: 600px) { body { padding: 1rem .5rem; } h1 { font-size: 1.3rem; } }
 </style>
+<noscript><style>.theme { display: none; }</style></noscript>
 </head>
 <body>
 <main>
+<header>
 <h1><img src="icon.svg" alt="" width="45" height="45">Aliens across Star Trek</h1>
+<div class="theme" role="group" aria-label="Theme">${['auto', 'light', 'dark'].map((t) => `<button type="button" data-set-theme="${t}" aria-pressed="${t === 'auto'}"${t === 'auto' ? ' title="Match this device\'s setting"' : ''}>${t[0].toUpperCase()}${t.slice(1)}</button>`).join('')}</div>
+</header>
 <p>Which species appear in which series, seasons or individual episodes, and which appear together. Tap or hover a dot, species, series, season or episode for details.</p>
 <div class="views" role="tablist">
   <button role="tab" data-view="series" aria-selected="true">By series</button>
@@ -201,6 +231,10 @@ function renderPage(data) {
 ${chartScript()}
 </script>
 <script>
+  const themes = document.querySelectorAll('[data-set-theme]');
+  const showTheme = () => themes.forEach((b) => b.setAttribute('aria-pressed', b.dataset.setTheme === (document.documentElement.dataset.theme || 'auto')));
+  themes.forEach((b) => b.addEventListener('click', () => { setTheme(b.dataset.setTheme, true); showTheme(); }));
+  showTheme();
   const info = document.getElementById('info');
   const hint = info.textContent;
   document.querySelector('.views').addEventListener('click', (e) => {
