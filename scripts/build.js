@@ -1,4 +1,4 @@
-// Generates dist/index.html: matrices of alien species × Star Trek series, × seasons, × individual episodes, and × each other, with charts of variety, absences, mentions and quadrants.
+// Generates dist/index.html, with its icons: matrices of alien species × Star Trek series, × seasons, × individual episodes, and × each other, with charts of variety, absences, mentions and quadrants.
 const fs = require('node:fs');
 const path = require('node:path');
 const esbuild = require('esbuild');
@@ -6,6 +6,8 @@ const { ZOOMS, esc, orderEpisodes, packEpisodes, unpackEpisodes } = require('./l
 const { layoutSeries } = require('./lib/series-chart');
 
 const ROOT = path.join(__dirname, '..');
+// The page's icons, copied from assets/ to sit beside it. apple-touch-icon.png is icon.svg on a dark square, for phones' home screens.
+const ICONS = ['icon.svg', 'apple-touch-icon.png'];
 const QUADRANT_COLOURS = { Alpha: '#3b82f6', Beta: '#dc2626', Gamma: '#16a34a', Delta: '#d97706', '—': '#8b5cf6' };
 
 function loadData(root = ROOT) {
@@ -61,12 +63,15 @@ function renderPage(data) {
 <title>Aliens across Star Trek</title>
 <meta name="description" content="Interactive charts of which alien species appear in which Star Trek series, seasons and episodes, and which appear together.">
 <link rel="canonical" href="https://tristanhessell.github.io/star-trek-aliens/" />
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
   :root { color-scheme: light dark; --fg: #1f2937; --muted: #6b7280; --band: #f3f4f6; --bg: #fff; --mid: #e5e7eb; --more: #0891b2; --less: #db2777; }
   @media (prefers-color-scheme: dark) { :root { --fg: #e5e7eb; --muted: #9ca3af; --band: #1f2937; --bg: #111827; --mid: #374151; } }
   body { margin: 0; padding: 2rem; font: 15px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
   main { max-width: 960px; margin: auto; }
-  h1 { margin: 0 0 .25rem; font-size: 1.6rem; }
+  h1 { display: flex; align-items: center; gap: .6rem; margin: 0 0 .25rem; font-size: 1.6rem; line-height: 1.25; }
+  h1 img { flex: none; width: 1.75em; height: 1.75em; }
   p { color: var(--muted); margin: 0 0 1rem; }
   .legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 13px; color: var(--muted); margin-bottom: 1rem; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
@@ -130,7 +135,7 @@ function renderPage(data) {
 </head>
 <body>
 <main>
-<h1>Aliens across Star Trek</h1>
+<h1><img src="icon.svg" alt="" width="45" height="45">Aliens across Star Trek</h1>
 <p>Which species appear in which series, seasons or individual episodes, and which appear together. Tap or hover a dot, species, series, season or episode for details.</p>
 <div class="views" role="tablist">
   <button role="tab" data-view="series" aria-selected="true">By series</button>
@@ -329,6 +334,7 @@ function build(outDir = path.join(ROOT, 'dist')) {
   validate(data);
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'index.html'), renderPage(data));
+  for (const icon of ICONS) fs.copyFileSync(path.join(ROOT, 'assets', icon), path.join(outDir, icon));
   return path.join(outDir, 'index.html');
 }
 
