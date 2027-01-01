@@ -76,6 +76,7 @@ const minifyPage = (html) => html
 function renderPage(data) {
   const packed = packEpisodes(data, QUADRANT_COLOURS);
   // The first chart's size keeps its place until the script draws it. Its table is built in.
+  // Its box needs a set width, or the minimum height would widen it, and the page with it, to keep the aspect ratio.
   const firstChart = layoutSeries(unpackEpisodes(packed)), { width, height } = firstChart;
   const legend = Object.entries(QUADRANT_COLOURS)
     .map(([q, c]) => `<span><i style="background:${c}"></i>${q === '—' ? 'Extra-dimensional' : `${q} Quadrant`}</span>`)
@@ -209,7 +210,7 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
   #info { position: sticky; bottom: 0; z-index: 2; margin: 1rem 0 0; padding: .75rem 1rem; border-radius: 8px; background: var(--band); color: var(--fg); min-height: 1.5em; max-height: 35vh; overflow-y: auto; box-shadow: 0 -2px 8px rgb(0 0 0 / .15); }
   @media (max-width: 600px) { body { padding: 1rem .5rem; } h1 { font-size: 1.3rem; } }
 </style>
-<noscript><style>.theme, .views, #info { display: none; } [data-chart] { aspect-ratio: auto !important; }</style></noscript>
+<noscript><style>.theme, .views, #info { display: none; } [data-chart] { aspect-ratio: auto !important; min-height: 0 !important; }</style></noscript>
 </head>
 <body>
 <main>
@@ -240,7 +241,7 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
 </div>
 <section class="view" role="tabpanel" id="view-series" aria-labelledby="tab-series" tabindex="0" data-view="series">
 <p class="note">Bigger dots mean a bigger role, worked out from the episodes a species is seen in: occasional (1–2 episodes), recurring (3 or more), or central (at least half the series' episodes, or a main-cast character). A hollow ring means the species is only mentioned in that series: named in dialogue or shown on a display, never seen.</p>
-<div class="scroll" data-chart="series" style="aspect-ratio:${width}/${height}"><noscript>The charts need JavaScript, but this one is also a table, below.</noscript></div>
+<div class="scroll" data-chart="series" style="width:100%;aspect-ratio:${width}/${height};min-height:${height}px"><noscript>The charts need JavaScript, but this one is also a table, below.</noscript></div>
 <details class="table"><summary>Show as a table</summary>
 <p>Roles are as in the chart. Mentioned means talked about but never seen, and a dash means neither.</p>
 <div class="scroll" role="region" aria-label="Table of species by series" tabindex="0">${renderSeriesTable(firstChart)}</div>

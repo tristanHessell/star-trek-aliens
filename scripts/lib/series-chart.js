@@ -40,14 +40,15 @@ function layoutSeries({ series, aliens, episodes }) {
   const rows = rank(derivePresence({ series, aliens, episodes })).map((a) => ({
     ...a, marks: new Map(series.map((s, i) => [i, s.id in a.presence ? { level: a.presence[s.id], ...a.counts[s.id] } : {}])),
   }));
-  const cell = 34, row = 34, left = 120, top = 70, right = 140;
+  const cell = 34, row = 34, left = 90, top = 70, right = 140;
   return {
     eps: series, rows, cell, row, left, top, header: top,
     plot: series.length * cell, width: left + series.length * cell + right, height: top + rows.length * row + 20,
   };
 }
 
-// Unlike the other charts, this one scales to fit the page, so the names' strip is sized as a share of the width.
+// Unlike most of the other charts, this one grows to fill the page, so the names' strip is sized as a share of the width.
+// It never shrinks below full size, which keeps its labels readable on phones, where it scrolls sideways instead.
 function renderSeries(c) {
   const { eps, rows, cell, row, left, top, plot, width, height } = c;
   const heads = eps.map((s, i) => `<text class="col" x="${left + i * cell + cell / 2}" y="${top - 12}" text-anchor="middle">${esc(s.id)}</text>`);
@@ -66,7 +67,7 @@ function renderSeries(c) {
   });
   const names = rows.map((r, i) => `<text class="row" x="${left - 10}" y="${top + i * row + row / 2}" text-anchor="end" dominant-baseline="middle">${esc(r.name)}</text>`);
   const share = `${(100 * left) / width}%`;
-  return `<div class="chart fit"><svg class="names" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${left} ${height}" style="width:${share};margin-right:-${share}" aria-hidden="true">`
+  return `<div class="chart fit" style="min-width:${width}px"><svg class="names" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${left} ${height}" style="width:${share};margin-right:-${share}" aria-hidden="true">`
     + `${bands(left)}<rect class="cursor" visibility="hidden"/>${names.join('')}</svg>`
     + `<svg class="plot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" tabindex="0" role="application" aria-label="Alien species by Star Trek series. Use the arrow keys to move between species and series.">`
     + `${bands(width)}<rect class="cursor" visibility="hidden"/>${heads.join('')}${lines.join('')}`

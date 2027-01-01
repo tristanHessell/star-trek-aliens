@@ -26,6 +26,12 @@ test('has a row for every species, with those seen in most series first', () => 
   for (const a of aliens) assert.ok(html.includes(`>${a.name.replace("'", '&#39;')}</text>`), a.name);
 });
 
+test('never shrinks below full size, so its labels stay readable on phones', () => {
+  const html = renderSeries(real);
+  assert.ok(html.startsWith(`<div class="chart fit" style="min-width:${real.width}px">`));
+  assert.ok(html.includes(`viewBox="0 0 ${real.width} ${real.height}"`));
+});
+
 test('is a single tab stop', () => {
   assert.strictEqual(renderSeries(real).match(/tabindex/g).length, 1);
 });

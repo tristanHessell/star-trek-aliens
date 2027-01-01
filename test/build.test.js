@@ -44,6 +44,10 @@ test('each tab is linked to a panel it labels, and only the open one is a tab st
   });
 });
 
+test('the first chart\'s box has a set width, so its minimum height can\'t widen the page on phones', () => {
+  assert.match(renderPage(loadData()), /data-chart="series" style="width:100%;aspect-ratio:[\d/]+;min-height:\d+px"/);
+});
+
 test('page credits Memory Alpha and its licence', () => {
   const html = renderPage(loadData());
   assert.ok(html.includes('https://memory-alpha.fandom.com/'));
