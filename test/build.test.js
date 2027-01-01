@@ -34,6 +34,19 @@ test('page credits Memory Alpha and its licence', () => {
   assert.ok(html.includes('creativecommons.org/licenses/by-nc/4.0/'));
 });
 
+test('page has one description, one canonical URL and a link to its author, without JavaScript', () => {
+  const html = renderPage(loadData()).replace(/<script[\s\S]*?<\/script>/g, '');
+  const head = html.slice(0, html.indexOf('</head>'));
+  const descriptions = html.match(/<meta[^>]*name="description"[^>]*>/g), canonicals = html.match(/<link[^>]*rel="canonical"[^>]*>/g);
+  assert.strictEqual(descriptions?.length, 1);
+  assert.match(descriptions[0], /content="[^"]+"/);
+  assert.ok(head.includes(descriptions[0]));
+  assert.strictEqual(canonicals?.length, 1);
+  assert.ok(canonicals[0].includes('href="https://tristanhessell.github.io/star-trek-aliens/"'));
+  assert.ok(head.includes(canonicals[0]));
+  assert.ok(html.includes('<a href="https://tristanhessell.github.io/">Tristan Hessell</a>'));
+});
+
 test('minifies the scripts and styles but keeps every chart', () => {
   const html = renderPage(loadData());
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
