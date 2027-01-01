@@ -13,6 +13,8 @@ const QUADRANT_COLOURS = { Alpha: '#3b82f6', Beta: '#dc2626', Gamma: '#16a34a', 
 
 const SITE = {
   name: 'Aliens across Star Trek',
+  // For browser tabs and search results. The heading and link previews use the name alone.
+  title: 'Aliens across Star Trek: Visualisations and Analysis',
   url: 'https://tristanhessell.github.io/star-trek-aliens/',
   description: 'Interactive charts of which alien species appear in which Star Trek series, seasons and episodes, and which appear together.',
   author: { name: 'Tristan Hessell', url: 'https://tristanhessell.github.io/' },
@@ -82,7 +84,7 @@ function renderPage(data) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(SITE.name)}</title>
+<title>${esc(SITE.title)}</title>
 <meta name="description" content="${esc(SITE.description)}">
 <link rel="canonical" href="${SITE.url}" />
 <script type="application/ld+json">${structuredData()}</script>

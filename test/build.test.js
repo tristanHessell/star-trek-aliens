@@ -63,6 +63,12 @@ test('page has one description, one canonical URL and a link to its author, with
   assert.ok(html.includes('<a href="https://tristanhessell.github.io/">Tristan Hessell</a>'));
 });
 
+test('page title says what the page offers, after the name in the heading', () => {
+  const html = renderPage(loadData());
+  assert.ok(html.includes('<title>Aliens across Star Trek: Visualisations and Analysis</title>'));
+  assert.ok(html.includes('>Aliens across Star Trek</h1>'));
+});
+
 test('structured data matches the visible page', () => {
   const html = renderPage(loadData());
   const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
