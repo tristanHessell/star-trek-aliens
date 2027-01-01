@@ -25,7 +25,23 @@ test('orders episodes by air date and in-universe year', () => {
 
 test('page has all nine views', () => {
   const html = renderPage(loadData());
-  for (const v of ['series', 'seasons', 'aired', 'universe', 'pairs', 'variety', 'absences', 'mentions', 'quadrants']) assert.ok(html.includes(`<section class="view" data-view="${v}"`), v);
+  for (const v of ['series', 'seasons', 'aired', 'universe', 'pairs', 'variety', 'absences', 'mentions', 'quadrants']) assert.ok(html.includes(`<section class="view" role="tabpanel" id="view-${v}"`), v);
+});
+
+test('each tab is linked to a panel it labels, and only the open one is a tab stop', () => {
+  const html = renderPage(loadData());
+  const attrs = (tag) => Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+  const tabs = html.match(/<button[^>]*role="tab"[^>]*>/g).map(attrs), panels = html.match(/<section[^>]*role="tabpanel"[^>]*>/g);
+  assert.match(html, /role="tablist" aria-label="[^"]+"/);
+  assert.strictEqual(tabs.length, panels.length);
+  tabs.forEach((tab, i) => {
+    const panel = attrs(panels[i]), open = tab['aria-selected'] === 'true';
+    assert.strictEqual(tab['aria-controls'], panel.id);
+    assert.strictEqual(panel['aria-labelledby'], tab.id);
+    assert.strictEqual(open, i === 0);
+    assert.strictEqual(tab.tabindex, open ? undefined : '-1');
+    assert.strictEqual(/ hidden>/.test(panels[i]), !open);
+  });
 });
 
 test('page credits Memory Alpha and its licence', () => {

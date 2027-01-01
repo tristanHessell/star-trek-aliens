@@ -151,6 +151,7 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
   .views { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
   .views button { font: inherit; font-size: 13px; padding: .35rem .8rem; border-radius: 999px; border: 1px solid var(--muted); background: none; color: var(--fg); cursor: pointer; }
   .views button[aria-selected="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .views button:focus-visible, .view:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
   .note { font-size: 13px; }
   .tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; margin-bottom: 1rem; font-size: 13px; color: var(--muted); }
   .tools[hidden] { display: none; }
@@ -204,16 +205,16 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
 </span></button>
 </header>
 <p>Which species appear in which series, seasons or individual episodes, and which appear together. Tap or hover a dot, species, series, season or episode for details.</p>
-<div class="views" role="tablist">
-  <button role="tab" data-view="series" aria-selected="true">By series</button>
-  <button role="tab" data-view="seasons" aria-selected="false">By season</button>
-  <button role="tab" data-view="aired" aria-selected="false">Episodes by air date</button>
-  <button role="tab" data-view="universe" aria-selected="false">Episodes in-universe</button>
-  <button role="tab" data-view="pairs" aria-selected="false">Species together</button>
-  <button role="tab" data-view="variety" aria-selected="false">Variety over time</button>
-  <button role="tab" data-view="absences" aria-selected="false">Debuts and absences</button>
-  <button role="tab" data-view="mentions" aria-selected="false">Seen or mentioned</button>
-  <button role="tab" data-view="quadrants" aria-selected="false">Quadrant mix</button>
+<div class="views" role="tablist" aria-label="Charts">
+  <button type="button" role="tab" id="tab-series" aria-controls="view-series" data-view="series" aria-selected="true">By series</button>
+  <button type="button" role="tab" id="tab-seasons" aria-controls="view-seasons" data-view="seasons" aria-selected="false" tabindex="-1">By season</button>
+  <button type="button" role="tab" id="tab-aired" aria-controls="view-aired" data-view="aired" aria-selected="false" tabindex="-1">Episodes by air date</button>
+  <button type="button" role="tab" id="tab-universe" aria-controls="view-universe" data-view="universe" aria-selected="false" tabindex="-1">Episodes in-universe</button>
+  <button type="button" role="tab" id="tab-pairs" aria-controls="view-pairs" data-view="pairs" aria-selected="false" tabindex="-1">Species together</button>
+  <button type="button" role="tab" id="tab-variety" aria-controls="view-variety" data-view="variety" aria-selected="false" tabindex="-1">Variety over time</button>
+  <button type="button" role="tab" id="tab-absences" aria-controls="view-absences" data-view="absences" aria-selected="false" tabindex="-1">Debuts and absences</button>
+  <button type="button" role="tab" id="tab-mentions" aria-controls="view-mentions" data-view="mentions" aria-selected="false" tabindex="-1">Seen or mentioned</button>
+  <button type="button" role="tab" id="tab-quadrants" aria-controls="view-quadrants" data-view="quadrants" aria-selected="false" tabindex="-1">Quadrant mix</button>
 </div>
 <div class="legend">${legend}</div>
 <div class="tools" hidden>
@@ -221,40 +222,40 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
   <div role="group" aria-label="Scale" hidden>Scale <button type="button" data-scale="centred" aria-pressed="true">Centred</button><button type="button" data-scale="even" aria-pressed="false">Even</button></div>
   <div role="group" aria-label="Series">Series <button type="button" data-series="" aria-pressed="true">All</button>${data.series.filter((s) => data.episodes.some((e) => e.series === s.id)).map((s) => `<button type="button" data-series="${esc(s.id)}" aria-pressed="false" aria-label="${esc(`${s.id}: ${s.name}`)}" title="${esc(s.name)}">${esc(s.id)}</button>`).join('')}</div>
 </div>
-<section class="view" data-view="series">
+<section class="view" role="tabpanel" id="view-series" aria-labelledby="tab-series" tabindex="0" data-view="series">
 <p class="note">Bigger dots mean a bigger role, worked out from the episodes a species is seen in: occasional (1–2 episodes), recurring (3 or more), or central (at least half the series' episodes, or a main-cast character). A hollow ring means the species is only mentioned in that series: named in dialogue or shown on a display, never seen.</p>
 <div class="scroll" data-chart="series" style="aspect-ratio:${width}/${height}"><noscript>The charts need JavaScript.</noscript></div>
 </section>
-<section class="view" data-view="seasons" hidden>
+<section class="view" role="tabpanel" id="view-seasons" aria-labelledby="tab-seasons" tabindex="0" data-view="seasons" hidden>
 <p class="note">Each cell is one season, shaded by the share of its episodes the species is seen in: few<span class="scale"></span>all. A hollow ring means the species is only mentioned that season. The count on the right is episodes seen in. TOS season 0 is its pilot, <i>The Cage</i>.</p>
 <div class="scroll" data-chart="seasons"></div>
 </section>
-<section class="view" data-view="aired" hidden>
+<section class="view" role="tabpanel" id="view-aired" aria-labelledby="tab-aired" tabindex="0" data-view="aired" hidden>
 <p class="note">${data.episodes.length} episodes, in the order they first aired. Year labels mark the air year; shaded columns group each series. Filled dots mark species seen in the episode, hollow rings species only mentioned; the count on the right is episodes seen in.</p>
 <div class="scroll" data-chart="aired"></div>
 </section>
-<section class="view" data-view="universe" hidden>
+<section class="view" role="tabpanel" id="view-universe" aria-labelledby="tab-universe" tabindex="0" data-view="universe" hidden>
 <p class="note">The same episodes in in-universe chronological order, from time-travel trips to the 20th century to Discovery's 32nd century; episodes set in the same year keep air-date order. Year labels mark the in-universe year. Filled dots: seen; hollow rings: only mentioned.</p>
 <div class="scroll" data-chart="universe"></div>
 </section>
-<section class="view" data-view="pairs" hidden>
+<section class="view" role="tabpanel" id="view-pairs" aria-labelledby="tab-pairs" tabindex="0" data-view="pairs" hidden>
 <p class="note">How often two species are seen in the same episode, compared with chance: less often<span class="scale diverging"></span>more often. Grey is about what chance would give, and the strongest colours are 8 times more or less. A small dot means the pair do meet, but too rarely to compare; blank means they never do, and wouldn't be expected to. Species that appear together are placed side by side. The count on the right is episodes seen in.</p>
 <p class="note">Across all series, this mostly shows which species share a series. Pick one series to see who meets within it.</p>
 <div class="scroll" data-chart="pairs"></div>
 </section>
-<section class="view" data-view="variety" hidden>
+<section class="view" role="tabpanel" id="view-variety" aria-labelledby="tab-variety" tabindex="0" data-view="variety" hidden>
 <p class="note">How many of the ${data.aliens.length} species in these charts are seen in each episode, in the order they first aired. Each dot is an episode; the line is the average of the 25 episodes around it. Labels at the top mark where each series starts. Several series often aired at once, so pick one to follow it alone.</p>
 <div class="scroll" data-chart="variety"></div>
 </section>
-<section class="view" data-view="absences" hidden>
+<section class="view" role="tabpanel" id="view-absences" aria-labelledby="tab-absences" tabindex="0" data-view="absences" hidden>
 <p class="note">When each species was seen, by air date, in order of first appearance. Bars are stretches with no break of more than a year; thin lines are the gaps between them. In the shaded years there were no episodes at all, so nobody could appear. The number on the right is the most episodes missed in one gap. With some series picked, first appearances and absences are within those series.</p>
 <div class="scroll" data-chart="absences"></div>
 </section>
-<section class="view" data-view="mentions" hidden>
+<section class="view" role="tabpanel" id="view-mentions" aria-labelledby="tab-mentions" tabindex="0" data-view="mentions" hidden>
 <p class="note">How often each species is on screen or only talked about. Filled bars count the episodes it is seen in; hollow bars, the episodes that mention it without showing it. The number on the right is the share of its episodes that only mention it, with the most talked-about species first.</p>
 <div class="scroll" data-chart="mentions"></div>
 </section>
-<section class="view" data-view="quadrants" hidden>
+<section class="view" role="tabpanel" id="view-quadrants" aria-labelledby="tab-quadrants" tabindex="0" data-view="quadrants" hidden>
 <p class="note">Which quadrant each series leans towards, on a map of the galaxy. The lines cross at the average for all of Star Trek, so a dot in the Gamma corner means more Gamma species than usual, not mostly Gamma species. On the centred scale, the corners are the same size, so each half of an axis has its own scale. On the even scale, each axis has one scale all the way along. Humans, who are in every episode, and Q, who has no home quadrant, are left out. Pick a series to follow it from season to season.</p>
 <div class="scroll" data-chart="leaning"></div>
 <p class="note next">Where each series' species come from, humans included. An appearance is one species seen in one episode, so main characters' species weigh the most. Species count towards their home quadrant wherever they are met: Voyager's Vulcan and half-Klingon officers still count as Alpha and Beta.</p>
@@ -288,9 +289,19 @@ ${chartScript()}
     // The details are about the view being left, so clear them along with its selection.
     for (const chart of Object.values(drawn)) chart.clear();
     info.textContent = hint;
-    document.querySelectorAll('.views button').forEach((x) => x.setAttribute('aria-selected', x === b));
+    document.querySelectorAll('.views button').forEach((x) => { x.setAttribute('aria-selected', x === b); x.tabIndex = x === b ? 0 : -1; });
     document.querySelectorAll('.view').forEach((v) => { v.hidden = v.dataset.view !== b.dataset.view; });
     drawCharts();
+  });
+  // The tabs are one tab stop. Arrow keys, Home and End move between them, opening each as it gets focus.
+  document.querySelector('.views').addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const tabs = [...document.querySelectorAll('.views button')], i = tabs.indexOf(e.target), last = tabs.length - 1;
+    const to = { ArrowLeft: i ? i - 1 : last, ArrowRight: i < last ? i + 1 : 0, Home: 0, End: last }[e.key];
+    if (i < 0 || to === undefined) return;
+    e.preventDefault();
+    tabs[to].focus();
+    tabs[to].click();
   });
   const hover = matchMedia('(hover: hover)').matches;
   let episodes, seasons, years;
