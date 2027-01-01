@@ -50,9 +50,9 @@ test('page has one description, one canonical URL and a link to its author, with
 test('minifies the scripts and styles but keeps every chart', () => {
   const html = renderPage(loadData());
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-  assert.strictEqual(scripts.length, 2);
+  assert.strictEqual(scripts.length, 3);
   for (const code of scripts) assert.ok(!/^\s*\/\//m.test(code) && !/\n {2}/.test(code.replace(/`[^`]*`/g, '')));
-  for (const [, name] of html.matchAll(/data-chart="(\w+)"/g)) assert.ok(name === 'aired' || name === 'universe' || scripts[1].includes(`${name}:{layout`), name);
+  for (const [, name] of html.matchAll(/data-chart="(\w+)"/g)) assert.ok(name === 'aired' || name === 'universe' || scripts[2].includes(`${name}:{layout`), name);
 });
 
 test('build writes every icon the page uses', (t) => {
@@ -65,4 +65,28 @@ test('build writes every icon the page uses', (t) => {
     assert.ok(file, String(pattern));
     assert.ok(fs.statSync(path.join(dir, file)).size > 0, file);
   }
+});
+
+test('page follows the device theme unless one is saved, and applies that before it is drawn', () => {
+  const html = renderPage(loadData());
+  const code = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  assert.ok(html.indexOf(code) < html.indexOf('<body>'));
+  assert.match(html, /<button[^>]*role="switch"[^>]*aria-label="Dark theme"/);
+  const load = (localStorage) => {
+    const root = { dataset: {} };
+    const metas = [...html.matchAll(/<meta name="theme-color" media="[^"]*" content="([^"]+)">/g)].map(([, content]) => ({ content }));
+    const setTheme = new Function('document', 'localStorage', `${code}; return setTheme;`)({ documentElement: root, querySelectorAll: () => metas }, localStorage);
+    return { setTheme, state: () => [root.dataset.theme, ...metas.map((m) => m.content)] };
+  };
+  const store = (saved) => ({ getItem: () => saved, setItem: (_, v) => { saved = v; } });
+  assert.deepStrictEqual(load(store(null)).state(), [undefined, '#fff', '#111827']);
+  assert.deepStrictEqual(load(store('nonsense')).state(), [undefined, '#fff', '#111827']);
+  const storage = store('dark'), page = load(storage);
+  assert.deepStrictEqual(page.state(), ['dark', '#111827', '#111827']);
+  page.setTheme('light', true);
+  assert.deepStrictEqual(load(storage).state(), ['light', '#fff', '#fff']);
+  // With storage blocked, the switch still works.
+  const blocked = load({ getItem() { throw new Error(); }, setItem() { throw new Error(); } });
+  blocked.setTheme('dark', true);
+  assert.strictEqual(blocked.state()[0], 'dark');
 });

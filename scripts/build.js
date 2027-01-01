@@ -10,6 +10,10 @@ const ROOT = path.join(__dirname, '..');
 const ICONS = ['icon.svg', 'apple-touch-icon.png'];
 const QUADRANT_COLOURS = { Alpha: '#3b82f6', Beta: '#dc2626', Gamma: '#16a34a', Delta: '#d97706', '—': '#8b5cf6' };
 
+// The page's background in each theme, also used for the browser's toolbar.
+const BACKGROUNDS = { light: '#fff', dark: '#111827' };
+const DARK = `color-scheme: dark; --fg: #e5e7eb; --muted: #9ca3af; --band: #1f2937; --bg: ${BACKGROUNDS.dark}; --mid: #374151; --slide: 26px; --sun: 0; --moon: 1;`;
+
 function loadData(root = ROOT) {
   const series = JSON.parse(fs.readFileSync(path.join(root, 'data/series.json'), 'utf8'));
   const { aliens } = JSON.parse(fs.readFileSync(path.join(root, 'data/aliens.json'), 'utf8'));
@@ -65,13 +69,38 @@ function renderPage(data) {
 <link rel="canonical" href="https://tristanhessell.github.io/star-trek-aliens/" />
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(prefers-color-scheme: ${t})" content="${c}">`).join('\n')}
+<script>
+  // Sets the theme, and remembers it if asked to. Runs before the page is drawn, so a saved theme doesn't flash the other one first.
+  // Until a theme is picked there is no data-theme, and the page follows the device's setting.
+  const THEME_KEY = 'star-trek-aliens-theme', BACKGROUNDS = ${JSON.stringify(BACKGROUNDS)};
+  function setTheme(theme, save) {
+    if (!(theme in BACKGROUNDS)) return;
+    document.documentElement.dataset.theme = theme;
+    for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = BACKGROUNDS[theme];
+    // Storage can be blocked, in which case the choice lasts until the page is closed.
+    if (save) try { localStorage.setItem(THEME_KEY, theme); } catch {}
+  }
+  try { setTheme(localStorage.getItem(THEME_KEY)); } catch {}
+</script>
 <style>
-  :root { color-scheme: light dark; --fg: #1f2937; --muted: #6b7280; --band: #f3f4f6; --bg: #fff; --mid: #e5e7eb; --more: #0891b2; --less: #db2777; }
-  @media (prefers-color-scheme: dark) { :root { --fg: #e5e7eb; --muted: #9ca3af; --band: #1f2937; --bg: #111827; --mid: #374151; } }
+  :root { color-scheme: light; --fg: #1f2937; --muted: #6b7280; --band: #f3f4f6; --bg: ${BACKGROUNDS.light}; --mid: #e5e7eb; --more: #0891b2; --less: #db2777; --slide: 0px; --sun: 1; --moon: 0; }
+  :root[data-theme="dark"] { ${DARK} }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme]) { ${DARK} } }
   body { margin: 0; padding: 2rem; font: 15px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
   main { max-width: 960px; margin: auto; }
-  h1 { display: flex; align-items: center; gap: .6rem; margin: 0 0 .25rem; font-size: 1.6rem; line-height: 1.25; }
+  h1 { display: flex; align-items: center; gap: .6rem; font-size: 1.6rem; line-height: 1.25; }
   h1 img { flex: none; width: 1.75em; height: 1.75em; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: .25rem; }
+  header h1 { margin: 0; }
+  /* The knob's place and icon come from the theme's variables, so they are right from the first paint. */
+  .theme { flex: none; box-sizing: border-box; width: 58px; height: 32px; padding: 2px; border: 1px solid var(--muted); border-radius: 999px; background: var(--band); cursor: pointer; }
+  .theme:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+  .knob { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--fg); color: var(--bg); transform: translateX(var(--slide)); transition: transform .2s; }
+  .knob svg { grid-area: 1 / 1; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: opacity .2s; }
+  .knob .sun { opacity: var(--sun); }
+  .knob .moon { opacity: var(--moon); }
+  @media (prefers-reduced-motion: reduce) { .knob, .knob svg { transition: none; } }
   p { color: var(--muted); margin: 0 0 1rem; }
   .legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 13px; color: var(--muted); margin-bottom: 1rem; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
@@ -132,10 +161,17 @@ function renderPage(data) {
   #info { position: sticky; bottom: 0; z-index: 2; margin: 1rem 0 0; padding: .75rem 1rem; border-radius: 8px; background: var(--band); color: var(--fg); min-height: 1.5em; max-height: 35vh; overflow-y: auto; box-shadow: 0 -2px 8px rgb(0 0 0 / .15); }
   @media (max-width: 600px) { body { padding: 1rem .5rem; } h1 { font-size: 1.3rem; } }
 </style>
+<noscript><style>.theme { display: none; }</style></noscript>
 </head>
 <body>
 <main>
+<header>
 <h1><img src="icon.svg" alt="" width="45" height="45">Aliens across Star Trek</h1>
+<button type="button" class="theme" role="switch" aria-checked="false" aria-label="Dark theme" title="Switch between light and dark"><span class="knob">
+<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+</span></button>
+</header>
 <p>Which species appear in which series, seasons or individual episodes, and which appear together. Tap or hover a dot, species, series, season or episode for details.</p>
 <div class="views" role="tablist">
   <button role="tab" data-view="series" aria-selected="true">By series</button>
@@ -201,6 +237,12 @@ function renderPage(data) {
 ${chartScript()}
 </script>
 <script>
+  const themeSwitch = document.querySelector('.theme'), deviceDark = matchMedia('(prefers-color-scheme: dark)');
+  const isDark = () => (document.documentElement.dataset.theme || (deviceDark.matches ? 'dark' : 'light')) === 'dark';
+  const showTheme = () => themeSwitch.setAttribute('aria-checked', isDark());
+  themeSwitch.addEventListener('click', () => { setTheme(isDark() ? 'light' : 'dark', true); showTheme(); });
+  deviceDark.addEventListener('change', showTheme);
+  showTheme();
   const info = document.getElementById('info');
   const hint = info.textContent;
   document.querySelector('.views').addEventListener('click', (e) => {

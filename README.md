@@ -19,6 +19,8 @@ The "Refresh data" workflow runs the full fetch every week and opens a pull requ
 
 ## Icon
 
+The page starts in the device's light or dark setting. The sun/moon switch at the top overrides it, and the choice is saved in the browser.
+
 `assets/icon.svg` is the favicon and the icon beside the page's heading. `assets/apple-touch-icon.png` is the same icon at 180×180 on a dark square, for phones' home screens; export it again if the SVG changes.
 
 ## Data
