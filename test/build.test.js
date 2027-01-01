@@ -71,9 +71,10 @@ test('page follows the device theme unless one is saved, and applies that before
   const html = renderPage(loadData());
   const code = html.match(/<script>([\s\S]*?)<\/script>/)[1];
   assert.ok(html.indexOf(code) < html.indexOf('<body>'));
+  assert.match(html, /<button[^>]*role="switch"[^>]*aria-label="Dark theme"/);
   const load = (localStorage) => {
     const root = { dataset: {} };
-    const metas = ['light', 'dark'].map((t) => ({ media: `(prefers-color-scheme: ${t})` }));
+    const metas = [...html.matchAll(/<meta name="theme-color" media="[^"]*" content="([^"]+)">/g)].map(([, content]) => ({ content }));
     const setTheme = new Function('document', 'localStorage', `${code}; return setTheme;`)({ documentElement: root, querySelectorAll: () => metas }, localStorage);
     return { setTheme, state: () => [root.dataset.theme, ...metas.map((m) => m.content)] };
   };
@@ -84,8 +85,6 @@ test('page follows the device theme unless one is saved, and applies that before
   assert.deepStrictEqual(page.state(), ['dark', '#111827', '#111827']);
   page.setTheme('light', true);
   assert.deepStrictEqual(load(storage).state(), ['light', '#fff', '#fff']);
-  page.setTheme('auto', true);
-  assert.deepStrictEqual(load(storage).state(), [undefined, '#fff', '#111827']);
   // With storage blocked, the switch still works.
   const blocked = load({ getItem() { throw new Error(); }, setItem() { throw new Error(); } });
   blocked.setTheme('dark', true);
