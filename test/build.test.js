@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { loadData, validate, renderPage } = require('../scripts/build');
+const { loadData, validate, renderPage, build } = require('../scripts/build');
 
 test('data is valid', () => { validate(loadData()); });
 
@@ -53,4 +53,16 @@ test('minifies the scripts and styles but keeps every chart', () => {
   assert.strictEqual(scripts.length, 2);
   for (const code of scripts) assert.ok(!/^\s*\/\//m.test(code) && !/\n {2}/.test(code.replace(/`[^`]*`/g, '')));
   for (const [, name] of html.matchAll(/data-chart="(\w+)"/g)) assert.ok(name === 'aired' || name === 'universe' || scripts[1].includes(`${name}:{layout`), name);
+});
+
+test('build writes every icon the page uses', (t) => {
+  const fs = require('node:fs'), path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'aliens-'));
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  const html = fs.readFileSync(build(dir), 'utf8');
+  for (const pattern of [/<link rel="icon"[^>]*href="([^"]+)"/, /<link rel="apple-touch-icon"[^>]*href="([^"]+)"/, /<h1><img src="([^"]+)"/]) {
+    const file = html.match(pattern)?.[1];
+    assert.ok(file, String(pattern));
+    assert.ok(fs.statSync(path.join(dir, file)).size > 0, file);
+  }
 });
