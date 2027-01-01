@@ -59,6 +59,8 @@ function renderPage(data) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aliens across Star Trek</title>
+<meta name="description" content="Interactive charts of which alien species appear in which Star Trek series, seasons and episodes, and which appear together.">
+<link rel="canonical" href="https://tristanhessell.github.io/star-trek-aliens/" />
 <style>
   :root { color-scheme: light dark; --fg: #1f2937; --muted: #6b7280; --band: #f3f4f6; --bg: #fff; --mid: #e5e7eb; --more: #0891b2; --less: #db2777; }
   @media (prefers-color-scheme: dark) { :root { --fg: #e5e7eb; --muted: #9ca3af; --band: #1f2937; --bg: #111827; --mid: #374151; } }
@@ -119,7 +121,9 @@ function renderPage(data) {
   svg .tick { fill: var(--muted); }
   svg .grid { stroke: var(--muted); stroke-opacity: .15; }
   footer { margin: 2rem 0 1rem; font-size: 12px; color: var(--muted); }
-  footer a { color: inherit; }
+  /* Scrolls a focused link clear of #info, which is up to 35vh tall plus its padding. */
+  footer a { color: inherit; scroll-margin-bottom: calc(35vh + 3rem); }
+  footer a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
   #info { position: sticky; bottom: 0; z-index: 2; margin: 1rem 0 0; padding: .75rem 1rem; border-radius: 8px; background: var(--band); color: var(--fg); min-height: 1.5em; max-height: 35vh; overflow-y: auto; box-shadow: 0 -2px 8px rgb(0 0 0 / .15); }
   @media (max-width: 600px) { body { padding: 1rem .5rem; } h1 { font-size: 1.3rem; } }
 </style>
@@ -184,7 +188,7 @@ function renderPage(data) {
 <p class="note next">Where each series' species come from, humans included. An appearance is one species seen in one episode, so main characters' species weigh the most. Species count towards their home quadrant wherever they are met: Voyager's Vulcan and half-Klingon officers still count as Alpha and Beta.</p>
 <div class="scroll" data-chart="quadrants"></div>
 </section>
-<footer>Episode data (episode lists, air dates, in-universe years and species) comes from <a href="https://memory-alpha.fandom.com/">Memory Alpha</a>, used under the <a href="https://creativecommons.org/licenses/by-nc/4.0/">Creative Commons Attribution-NonCommercial</a> licence. This is a non-commercial fan project and is not affiliated with Memory Alpha, Fandom, CBS Studios or Paramount. Star Trek and related marks are trademarks of CBS Studios Inc.</footer>
+<footer>Made by <a href="https://tristanhessell.github.io/">Tristan Hessell</a>. Episode data (episode lists, air dates, in-universe years and species) comes from <a href="https://memory-alpha.fandom.com/">Memory Alpha</a>, used under the <a href="https://creativecommons.org/licenses/by-nc/4.0/">Creative Commons Attribution-NonCommercial</a> licence. This is a non-commercial fan project and is not affiliated with Memory Alpha, Fandom, CBS Studios or Paramount. Star Trek and related marks are trademarks of CBS Studios Inc.</footer>
 <div id="info" aria-live="polite">Tap a dot, species name, series, season or episode for details.</div>
 </main>
 <script type="application/json" id="episodes">${chartData(packed)}</script>
