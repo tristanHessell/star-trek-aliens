@@ -101,6 +101,9 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
   .knob .sun { opacity: var(--sun); }
   .knob .moon { opacity: var(--moon); }
   @media (prefers-reduced-motion: reduce) { .knob, .knob svg { transition: none; } }
+  /* The fade between themes. Clicks go through to the page while it runs. */
+  ::view-transition { pointer-events: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .4s; }
   p { color: var(--muted); margin: 0 0 1rem; }
   .legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 13px; color: var(--muted); margin-bottom: 1rem; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
@@ -240,7 +243,14 @@ ${chartScript()}
   const themeSwitch = document.querySelector('.theme'), deviceDark = matchMedia('(prefers-color-scheme: dark)');
   const isDark = () => (document.documentElement.dataset.theme || (deviceDark.matches ? 'dark' : 'light')) === 'dark';
   const showTheme = () => themeSwitch.setAttribute('aria-checked', isDark());
-  themeSwitch.addEventListener('click', () => { setTheme(isDark() ? 'light' : 'dark', true); showTheme(); });
+  const switchTheme = () => { setTheme(isDark() ? 'light' : 'dark', true); showTheme(); };
+  // Fades the whole page from one theme to the other as a single picture, so thousands of dots don't each need their own transition.
+  // Changes at once where the browser can't do that, or the device asks for less motion.
+  themeSwitch.addEventListener('click', () => {
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return switchTheme();
+    // A second click during a fade cuts it short, which rejects this promise. The theme still changes.
+    document.startViewTransition(switchTheme).ready.catch(() => {});
+  });
   deviceDark.addEventListener('change', showTheme);
   showTheme();
   const info = document.getElementById('info');
