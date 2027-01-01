@@ -4,6 +4,7 @@ const path = require('node:path');
 const esbuild = require('esbuild');
 const { ZOOMS, esc, orderEpisodes, packEpisodes, unpackEpisodes } = require('./lib/episode-chart');
 const { layoutSeries } = require('./lib/series-chart');
+const { renderSeriesTable } = require('./lib/series-table');
 
 const ROOT = path.join(__dirname, '..');
 // The page's images, copied from assets/ to sit beside it. apple-touch-icon.png is icon.svg on a dark square, for phones' home screens.
@@ -74,8 +75,8 @@ const minifyPage = (html) => html
 
 function renderPage(data) {
   const packed = packEpisodes(data, QUADRANT_COLOURS);
-  // The size of the first chart, to keep its place until the script draws it.
-  const { width, height } = layoutSeries(unpackEpisodes(packed));
+  // The first chart's size keeps its place until the script draws it. Its table is built in.
+  const firstChart = layoutSeries(unpackEpisodes(packed)), { width, height } = firstChart;
   const legend = Object.entries(QUADRANT_COLOURS)
     .map(([q, c]) => `<span><i style="background:${c}"></i>${q === '—' ? 'Extra-dimensional' : `${q} Quadrant`}</span>`)
     .join('');
@@ -188,6 +189,19 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
   .legend[hidden] { display: none; }
   svg .tick { fill: var(--muted); }
   svg .grid { stroke: var(--muted); stroke-opacity: .15; }
+  .table { margin-top: 1rem; font-size: 13px; }
+  .table summary { width: max-content; padding: .35rem 0; cursor: pointer; }
+  .table summary:focus-visible, .table .scroll:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+  .table p { margin: .25rem 0 .75rem; }
+  /* Small enough for every series to fit beside the names on a desktop screen. */
+  table { border-collapse: separate; border-spacing: 0; font-size: 12px; }
+  caption { padding: 0 .35rem .5rem; font-weight: 600; text-align: left; }
+  th, td { padding: .4rem .35rem; text-align: left; white-space: nowrap; }
+  thead th { vertical-align: top; }
+  thead th { white-space: normal; }
+  th small { display: block; color: var(--muted); font-weight: 400; }
+  tbody tr:nth-child(odd) > * { background: var(--band); }
+  tr > :first-child { position: sticky; left: 0; background: var(--bg); }
   footer { margin: 2rem 0 1rem; font-size: 12px; color: var(--muted); }
   /* Scrolls a focused link clear of #info, which is up to 35vh tall plus its padding. */
   footer a { color: inherit; scroll-margin-bottom: calc(35vh + 3rem); }
@@ -195,7 +209,7 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
   #info { position: sticky; bottom: 0; z-index: 2; margin: 1rem 0 0; padding: .75rem 1rem; border-radius: 8px; background: var(--band); color: var(--fg); min-height: 1.5em; max-height: 35vh; overflow-y: auto; box-shadow: 0 -2px 8px rgb(0 0 0 / .15); }
   @media (max-width: 600px) { body { padding: 1rem .5rem; } h1 { font-size: 1.3rem; } }
 </style>
-<noscript><style>.theme { display: none; }</style></noscript>
+<noscript><style>.theme, .views, #info { display: none; } [data-chart] { aspect-ratio: auto !important; }</style></noscript>
 </head>
 <body>
 <main>
@@ -226,7 +240,11 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
 </div>
 <section class="view" role="tabpanel" id="view-series" aria-labelledby="tab-series" tabindex="0" data-view="series">
 <p class="note">Bigger dots mean a bigger role, worked out from the episodes a species is seen in: occasional (1–2 episodes), recurring (3 or more), or central (at least half the series' episodes, or a main-cast character). A hollow ring means the species is only mentioned in that series: named in dialogue or shown on a display, never seen.</p>
-<div class="scroll" data-chart="series" style="aspect-ratio:${width}/${height}"><noscript>The charts need JavaScript.</noscript></div>
+<div class="scroll" data-chart="series" style="aspect-ratio:${width}/${height}"><noscript>The charts need JavaScript, but this one is also a table, below.</noscript></div>
+<details class="table"><summary>Show as a table</summary>
+<p>Roles are as in the chart. Mentioned means talked about but never seen, and a dash means neither.</p>
+<div class="scroll" role="region" aria-label="Table of species by series" tabindex="0">${renderSeriesTable(firstChart)}</div>
+</details>
 </section>
 <section class="view" role="tabpanel" id="view-seasons" aria-labelledby="tab-seasons" tabindex="0" data-view="seasons" hidden>
 <p class="note">Each cell is one season, shaded by the share of its episodes the species is seen in: few<span class="scale"></span>all. A hollow ring means the species is only mentioned that season. The count on the right is episodes seen in. TOS season 0 is its pilot, <i>The Cage</i>.</p>
