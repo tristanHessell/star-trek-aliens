@@ -47,6 +47,20 @@ test('page has one description, one canonical URL and a link to its author, with
   assert.ok(html.includes('<a href="https://tristanhessell.github.io/">Tristan Hessell</a>'));
 });
 
+test('structured data matches the visible page', () => {
+  const html = renderPage(loadData());
+  const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+  assert.strictEqual(blocks.length, 1);
+  const site = JSON.parse(blocks[0][1]);
+  assert.strictEqual(site['@context'], 'https://schema.org');
+  assert.strictEqual(site['@type'], 'WebSite');
+  assert.ok(html.includes(`>${site.name}</h1>`));
+  assert.ok(html.includes(`<meta name="description" content="${site.description}">`));
+  assert.ok(html.includes(`<link rel="canonical" href="${site.url}"`));
+  assert.strictEqual(site.author['@type'], 'Person');
+  assert.ok(html.includes(`<a href="${site.author.url}">${site.author.name}</a>`));
+});
+
 test('minifies the scripts and styles but keeps every chart', () => {
   const html = renderPage(loadData());
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);

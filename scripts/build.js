@@ -10,6 +10,13 @@ const ROOT = path.join(__dirname, '..');
 const ICONS = ['icon.svg', 'apple-touch-icon.png'];
 const QUADRANT_COLOURS = { Alpha: '#3b82f6', Beta: '#dc2626', Gamma: '#16a34a', Delta: '#d97706', '—': '#8b5cf6' };
 
+const SITE = {
+  name: 'Aliens across Star Trek',
+  url: 'https://tristanhessell.github.io/star-trek-aliens/',
+  description: 'Interactive charts of which alien species appear in which Star Trek series, seasons and episodes, and which appear together.',
+  author: { name: 'Tristan Hessell', url: 'https://tristanhessell.github.io/' },
+};
+
 // The page's background in each theme, also used for the browser's toolbar.
 const BACKGROUNDS = { light: '#fff', dark: '#111827' };
 const DARK = `color-scheme: dark; --fg: #e5e7eb; --muted: #9ca3af; --band: #1f2937; --bg: ${BACKGROUNDS.dark}; --mid: #374151; --slide: 26px; --sun: 0; --moon: 1;`;
@@ -44,7 +51,17 @@ function validate({ series, aliens, episodes = [] }) {
 // The chart code as a script defining EpisodeChart and the objects for the other charts, and its data as JSON that can't close the script element early.
 const inline = (name, file) => `const ${name} = (() => { const module = {};\n${fs.readFileSync(path.join(__dirname, 'lib', file), 'utf8')}\nreturn module.exports; })();`;
 const chartScript = () => `${inline('EpisodeChart', 'episode-chart.js')}\nconst require = () => EpisodeChart;\n${inline('SeriesChart', 'series-chart.js')}\n${inline('SeasonChart', 'season-chart.js')}\n${inline('PairChart', 'pair-chart.js')}\n${inline('VarietyChart', 'variety-chart.js')}\n${inline('AbsenceChart', 'absence-chart.js')}\n${inline('MentionChart', 'mention-chart.js')}\n${inline('QuadrantChart', 'quadrant-chart.js')}\n${inline('LeaningChart', 'leaning-chart.js')}`;
-const chartData = (packed) => JSON.stringify(packed).replace(/</g, '\\u003c');
+const safeJson = (data) => JSON.stringify(data).replace(/</g, '\\u003c');
+// Tells search engines and AI agents what the site is and who made it.
+const structuredData = () => safeJson({
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: SITE.name,
+  description: SITE.description,
+  url: SITE.url,
+  inLanguage: 'en',
+  author: { '@type': 'Person', ...SITE.author },
+});
 
 // Minifies the page's CSS and scripts. The JSON data is already compact, and has a type, so it is left alone.
 const minify = (code, loader) => esbuild.transformSync(code, { loader, minify: true, charset: 'utf8' }).code.trim();
@@ -64,9 +81,10 @@ function renderPage(data) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aliens across Star Trek</title>
-<meta name="description" content="Interactive charts of which alien species appear in which Star Trek series, seasons and episodes, and which appear together.">
-<link rel="canonical" href="https://tristanhessell.github.io/star-trek-aliens/" />
+<title>${esc(SITE.name)}</title>
+<meta name="description" content="${esc(SITE.description)}">
+<link rel="canonical" href="${SITE.url}" />
+<script type="application/ld+json">${structuredData()}</script>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(prefers-color-scheme: ${t})" content="${c}">`).join('\n')}
@@ -169,7 +187,7 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
 <body>
 <main>
 <header>
-<h1><img src="icon.svg" alt="" width="45" height="45">Aliens across Star Trek</h1>
+<h1><img src="icon.svg" alt="" width="45" height="45">${esc(SITE.name)}</h1>
 <button type="button" class="theme" role="switch" aria-checked="false" aria-label="Dark theme" title="Switch between light and dark"><span class="knob">
 <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
 <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
@@ -232,10 +250,10 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
 <p class="note next">Where each series' species come from, humans included. An appearance is one species seen in one episode, so main characters' species weigh the most. Species count towards their home quadrant wherever they are met: Voyager's Vulcan and half-Klingon officers still count as Alpha and Beta.</p>
 <div class="scroll" data-chart="quadrants"></div>
 </section>
-<footer>Made by <a href="https://tristanhessell.github.io/">Tristan Hessell</a>. Episode data (episode lists, air dates, in-universe years and species) comes from <a href="https://memory-alpha.fandom.com/">Memory Alpha</a>, used under the <a href="https://creativecommons.org/licenses/by-nc/4.0/">Creative Commons Attribution-NonCommercial</a> licence. This is a non-commercial fan project and is not affiliated with Memory Alpha, Fandom, CBS Studios or Paramount. Star Trek and related marks are trademarks of CBS Studios Inc.</footer>
+<footer>Made by <a href="${SITE.author.url}">${esc(SITE.author.name)}</a>. Episode data (episode lists, air dates, in-universe years and species) comes from <a href="https://memory-alpha.fandom.com/">Memory Alpha</a>, used under the <a href="https://creativecommons.org/licenses/by-nc/4.0/">Creative Commons Attribution-NonCommercial</a> licence. This is a non-commercial fan project and is not affiliated with Memory Alpha, Fandom, CBS Studios or Paramount. Star Trek and related marks are trademarks of CBS Studios Inc.</footer>
 <div id="info" aria-live="polite">Tap a dot, species name, series, season or episode for details.</div>
 </main>
-<script type="application/json" id="episodes">${chartData(packed)}</script>
+<script type="application/json" id="episodes">${safeJson(packed)}</script>
 <script>
 ${chartScript()}
 </script>
