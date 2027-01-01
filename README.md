@@ -1,6 +1,6 @@
 # star-trek-aliens
 
-Generates a visualisation of the alien species that appear across the Star Trek series: a matrix of species (humans included, for comparison) × series, where dot size shows how big a role the species plays (occasional, recurring, main cast), coloured by home quadrant. A heatmap breaks it down by season, shading each cell by the share of the season's episodes the species is seen in. Two more views show individual episodes: in original air-date order, or in in-universe chronological order. The other views show which species are seen in the same episodes more, or less, often than chance would give; how many species each episode has, over time; when each species first appeared and how long it was then absent; how often each is only mentioned rather than seen; and which quadrants each series' species come from, with a quadrant chart of which one each series, and each of its seasons, leans towards.
+Generates a visualisation of the alien species that appear across the Star Trek series: a matrix of species (humans included, for comparison) × series, where dot size shows how big a role the species plays (occasional, recurring, main cast), coloured by home quadrant. The same matrix is also in the page as a plain table, which needs no JavaScript. A heatmap breaks it down by season, shading each cell by the share of the season's episodes the species is seen in. Two more views show individual episodes: in original air-date order, or in in-universe chronological order. The other views show which species are seen in the same episodes more, or less, often than chance would give; how many species each episode has, over time; when each species first appeared and how long it was then absent; how often each is only mentioned rather than seen; and which quadrants each series' species come from, with a quadrant chart of which one each series, and each of its seasons, leans towards.
 
 Live: https://tristanhessell.github.io/star-trek-aliens/
 
@@ -8,7 +8,7 @@ Live: https://tristanhessell.github.io/star-trek-aliens/
 
 ```bash
 npm ci
-npm run build   # writes dist/index.html and its icons
+npm run build   # writes dist/index.html and its images
 npm test
 npm run fetch   # refresh data/episodes.json with every episode from Memory Alpha
 ```
@@ -17,11 +17,13 @@ npm run fetch   # refresh data/episodes.json with every episode from Memory Alph
 
 The "Refresh data" workflow runs the full fetch every week and opens a pull request if anything changed; it can also be started by hand from the Actions tab. It needs "Allow GitHub Actions to create and approve pull requests" under Settings > Actions > General. A new series or species still has to be added by hand, in `data/series.json` or `data/aliens.json`.
 
-## Icon
+## Icon, theme and link preview
 
 The page starts in the device's light or dark setting. The sun/moon switch at the top overrides it, and the choice is saved in the browser.
 
 `assets/icon.svg` is the favicon and the icon beside the page's heading. `assets/apple-touch-icon.png` is the same icon at 180×180 on a dark square, for phones' home screens; export it again if the SVG changes.
+
+`assets/preview.png` is the 1200×630 image shown when the page is shared. It is a fixed picture of the page's name and the top of the series chart, so it doesn't change with the data; replace it if the page starts to look different.
 
 ## Data
 

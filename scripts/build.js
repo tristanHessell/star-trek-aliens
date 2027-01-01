@@ -1,14 +1,25 @@
-// Generates dist/index.html, with its icons: matrices of alien species × Star Trek series, × seasons, × individual episodes, and × each other, with charts of variety, absences, mentions and quadrants.
+// Generates dist/index.html, with its icons and link preview image: matrices of alien species × Star Trek series, × seasons, × individual episodes, and × each other, with charts of variety, absences, mentions and quadrants.
 const fs = require('node:fs');
 const path = require('node:path');
 const esbuild = require('esbuild');
 const { ZOOMS, esc, orderEpisodes, packEpisodes, unpackEpisodes } = require('./lib/episode-chart');
 const { layoutSeries } = require('./lib/series-chart');
+const { renderSeriesTable } = require('./lib/series-table');
 
 const ROOT = path.join(__dirname, '..');
-// The page's icons, copied from assets/ to sit beside it. apple-touch-icon.png is icon.svg on a dark square, for phones' home screens.
-const ICONS = ['icon.svg', 'apple-touch-icon.png'];
+// The page's images, copied from assets/ to sit beside it. apple-touch-icon.png is icon.svg on a dark square, for phones' home screens.
+// preview.png is shown with links to the page.
+const IMAGES = ['icon.svg', 'apple-touch-icon.png', 'preview.png'];
 const QUADRANT_COLOURS = { Alpha: '#3b82f6', Beta: '#dc2626', Gamma: '#16a34a', Delta: '#d97706', '—': '#8b5cf6' };
+
+const SITE = {
+  name: 'Aliens across Star Trek',
+  // For browser tabs and search results. The heading and link previews use the name alone.
+  title: 'Aliens across Star Trek: Visualisations and Analysis',
+  url: 'https://tristanhessell.github.io/star-trek-aliens/',
+  description: 'Interactive charts of which alien species appear in which Star Trek series, seasons and episodes, and which appear together.',
+  author: { name: 'Tristan Hessell', url: 'https://tristanhessell.github.io/' },
+};
 
 // The page's background in each theme, also used for the browser's toolbar.
 const BACKGROUNDS = { light: '#fff', dark: '#111827' };
@@ -44,7 +55,17 @@ function validate({ series, aliens, episodes = [] }) {
 // The chart code as a script defining EpisodeChart and the objects for the other charts, and its data as JSON that can't close the script element early.
 const inline = (name, file) => `const ${name} = (() => { const module = {};\n${fs.readFileSync(path.join(__dirname, 'lib', file), 'utf8')}\nreturn module.exports; })();`;
 const chartScript = () => `${inline('EpisodeChart', 'episode-chart.js')}\nconst require = () => EpisodeChart;\n${inline('SeriesChart', 'series-chart.js')}\n${inline('SeasonChart', 'season-chart.js')}\n${inline('PairChart', 'pair-chart.js')}\n${inline('VarietyChart', 'variety-chart.js')}\n${inline('AbsenceChart', 'absence-chart.js')}\n${inline('MentionChart', 'mention-chart.js')}\n${inline('QuadrantChart', 'quadrant-chart.js')}\n${inline('LeaningChart', 'leaning-chart.js')}`;
-const chartData = (packed) => JSON.stringify(packed).replace(/</g, '\\u003c');
+const safeJson = (data) => JSON.stringify(data).replace(/</g, '\\u003c');
+// Tells search engines and AI agents what the site is and who made it.
+const structuredData = () => safeJson({
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: SITE.name,
+  description: SITE.description,
+  url: SITE.url,
+  inLanguage: 'en',
+  author: { '@type': 'Person', ...SITE.author },
+});
 
 // Minifies the page's CSS and scripts. The JSON data is already compact, and has a type, so it is left alone.
 const minify = (code, loader) => esbuild.transformSync(code, { loader, minify: true, charset: 'utf8' }).code.trim();
@@ -54,8 +75,9 @@ const minifyPage = (html) => html
 
 function renderPage(data) {
   const packed = packEpisodes(data, QUADRANT_COLOURS);
-  // The size of the first chart, to keep its place until the script draws it.
-  const { width, height } = layoutSeries(unpackEpisodes(packed));
+  // The first chart's size keeps its place until the script draws it. Its table is built in.
+  // Its box needs a set width, or the minimum height would widen it, and the page with it, to keep the aspect ratio.
+  const firstChart = layoutSeries(unpackEpisodes(packed)), { width, height } = firstChart;
   const legend = Object.entries(QUADRANT_COLOURS)
     .map(([q, c]) => `<span><i style="background:${c}"></i>${q === '—' ? 'Extra-dimensional' : `${q} Quadrant`}</span>`)
     .join('');
@@ -64,9 +86,19 @@ function renderPage(data) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aliens across Star Trek</title>
-<meta name="description" content="Interactive charts of which alien species appear in which Star Trek series, seasons and episodes, and which appear together.">
-<link rel="canonical" href="https://tristanhessell.github.io/star-trek-aliens/" />
+<title>${esc(SITE.title)}</title>
+<meta name="description" content="${esc(SITE.description)}">
+<link rel="canonical" href="${SITE.url}" />
+<script type="application/ld+json">${structuredData()}</script>
+<meta property="og:type" content="website">
+<meta property="og:title" content="${esc(SITE.name)}">
+<meta property="og:description" content="${esc(SITE.description)}">
+<meta property="og:url" content="${SITE.url}">
+<meta property="og:image" content="${SITE.url}preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A chart of dots showing how big a role species such as Vulcans, Klingons and Borg play in each Star Trek series.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(prefers-color-scheme: ${t})" content="${c}">`).join('\n')}
@@ -123,6 +155,7 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
   .views { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
   .views button { font: inherit; font-size: 13px; padding: .35rem .8rem; border-radius: 999px; border: 1px solid var(--muted); background: none; color: var(--fg); cursor: pointer; }
   .views button[aria-selected="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .views button:focus-visible, .view:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
   .note { font-size: 13px; }
   .tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; margin-bottom: 1rem; font-size: 13px; color: var(--muted); }
   .tools[hidden] { display: none; }
@@ -157,6 +190,19 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
   .legend[hidden] { display: none; }
   svg .tick { fill: var(--muted); }
   svg .grid { stroke: var(--muted); stroke-opacity: .15; }
+  .table { margin-top: 1rem; font-size: 13px; }
+  .table summary { width: max-content; padding: .35rem 0; cursor: pointer; }
+  .table summary:focus-visible, .table .scroll:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+  .table p { margin: .25rem 0 .75rem; }
+  /* Small enough for every series to fit beside the names on a desktop screen. */
+  table { border-collapse: separate; border-spacing: 0; font-size: 12px; }
+  caption { padding: 0 .35rem .5rem; font-weight: 600; text-align: left; }
+  th, td { padding: .4rem .35rem; text-align: left; white-space: nowrap; }
+  thead th { vertical-align: top; }
+  thead th { white-space: normal; }
+  th small { display: block; color: var(--muted); font-weight: 400; }
+  tbody tr:nth-child(odd) > * { background: var(--band); }
+  tr > :first-child { position: sticky; left: 0; background: var(--bg); }
   footer { margin: 2rem 0 1rem; font-size: 12px; color: var(--muted); }
   /* Scrolls a focused link clear of #info, which is up to 35vh tall plus its padding. */
   footer a { color: inherit; scroll-margin-bottom: calc(35vh + 3rem); }
@@ -164,28 +210,28 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
   #info { position: sticky; bottom: 0; z-index: 2; margin: 1rem 0 0; padding: .75rem 1rem; border-radius: 8px; background: var(--band); color: var(--fg); min-height: 1.5em; max-height: 35vh; overflow-y: auto; box-shadow: 0 -2px 8px rgb(0 0 0 / .15); }
   @media (max-width: 600px) { body { padding: 1rem .5rem; } h1 { font-size: 1.3rem; } }
 </style>
-<noscript><style>.theme { display: none; }</style></noscript>
+<noscript><style>.theme, .views, #info { display: none; } [data-chart] { aspect-ratio: auto !important; min-height: 0 !important; }</style></noscript>
 </head>
 <body>
 <main>
 <header>
-<h1><img src="icon.svg" alt="" width="45" height="45">Aliens across Star Trek</h1>
+<h1><img src="icon.svg" alt="" width="45" height="45">${esc(SITE.name)}</h1>
 <button type="button" class="theme" role="switch" aria-checked="false" aria-label="Dark theme" title="Switch between light and dark"><span class="knob">
 <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
 <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
 </span></button>
 </header>
 <p>Which species appear in which series, seasons or individual episodes, and which appear together. Tap or hover a dot, species, series, season or episode for details.</p>
-<div class="views" role="tablist">
-  <button role="tab" data-view="series" aria-selected="true">By series</button>
-  <button role="tab" data-view="seasons" aria-selected="false">By season</button>
-  <button role="tab" data-view="aired" aria-selected="false">Episodes by air date</button>
-  <button role="tab" data-view="universe" aria-selected="false">Episodes in-universe</button>
-  <button role="tab" data-view="pairs" aria-selected="false">Species together</button>
-  <button role="tab" data-view="variety" aria-selected="false">Variety over time</button>
-  <button role="tab" data-view="absences" aria-selected="false">Debuts and absences</button>
-  <button role="tab" data-view="mentions" aria-selected="false">Seen or mentioned</button>
-  <button role="tab" data-view="quadrants" aria-selected="false">Quadrant mix</button>
+<div class="views" role="tablist" aria-label="Charts">
+  <button type="button" role="tab" id="tab-series" aria-controls="view-series" data-view="series" aria-selected="true">By series</button>
+  <button type="button" role="tab" id="tab-seasons" aria-controls="view-seasons" data-view="seasons" aria-selected="false" tabindex="-1">By season</button>
+  <button type="button" role="tab" id="tab-aired" aria-controls="view-aired" data-view="aired" aria-selected="false" tabindex="-1">Episodes by air date</button>
+  <button type="button" role="tab" id="tab-universe" aria-controls="view-universe" data-view="universe" aria-selected="false" tabindex="-1">Episodes in-universe</button>
+  <button type="button" role="tab" id="tab-pairs" aria-controls="view-pairs" data-view="pairs" aria-selected="false" tabindex="-1">Species together</button>
+  <button type="button" role="tab" id="tab-variety" aria-controls="view-variety" data-view="variety" aria-selected="false" tabindex="-1">Variety over time</button>
+  <button type="button" role="tab" id="tab-absences" aria-controls="view-absences" data-view="absences" aria-selected="false" tabindex="-1">Debuts and absences</button>
+  <button type="button" role="tab" id="tab-mentions" aria-controls="view-mentions" data-view="mentions" aria-selected="false" tabindex="-1">Seen or mentioned</button>
+  <button type="button" role="tab" id="tab-quadrants" aria-controls="view-quadrants" data-view="quadrants" aria-selected="false" tabindex="-1">Quadrant mix</button>
 </div>
 <div class="legend">${legend}</div>
 <div class="tools" hidden>
@@ -193,49 +239,53 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
   <div role="group" aria-label="Scale" hidden>Scale <button type="button" data-scale="centred" aria-pressed="true">Centred</button><button type="button" data-scale="even" aria-pressed="false">Even</button></div>
   <div role="group" aria-label="Series">Series <button type="button" data-series="" aria-pressed="true">All</button>${data.series.filter((s) => data.episodes.some((e) => e.series === s.id)).map((s) => `<button type="button" data-series="${esc(s.id)}" aria-pressed="false" aria-label="${esc(`${s.id}: ${s.name}`)}" title="${esc(s.name)}">${esc(s.id)}</button>`).join('')}</div>
 </div>
-<section class="view" data-view="series">
+<section class="view" role="tabpanel" id="view-series" aria-labelledby="tab-series" tabindex="0" data-view="series">
 <p class="note">Bigger dots mean a bigger role, worked out from the episodes a species is seen in: occasional (1–2 episodes), recurring (3 or more), or central (at least half the series' episodes, or a main-cast character). A hollow ring means the species is only mentioned in that series: named in dialogue or shown on a display, never seen.</p>
-<div class="scroll" data-chart="series" style="aspect-ratio:${width}/${height}"><noscript>The charts need JavaScript.</noscript></div>
+<div class="scroll" data-chart="series" style="width:100%;aspect-ratio:${width}/${height};min-height:${height}px"><noscript>The charts need JavaScript, but this one is also a table, below.</noscript></div>
+<details class="table"><summary>Show as a table</summary>
+<p>Roles are as in the chart. Mentioned means talked about but never seen, and a dash means neither.</p>
+<div class="scroll" role="region" aria-label="Table of species by series" tabindex="0">${renderSeriesTable(firstChart)}</div>
+</details>
 </section>
-<section class="view" data-view="seasons" hidden>
+<section class="view" role="tabpanel" id="view-seasons" aria-labelledby="tab-seasons" tabindex="0" data-view="seasons" hidden>
 <p class="note">Each cell is one season, shaded by the share of its episodes the species is seen in: few<span class="scale"></span>all. A hollow ring means the species is only mentioned that season. The count on the right is episodes seen in. TOS season 0 is its pilot, <i>The Cage</i>.</p>
 <div class="scroll" data-chart="seasons"></div>
 </section>
-<section class="view" data-view="aired" hidden>
+<section class="view" role="tabpanel" id="view-aired" aria-labelledby="tab-aired" tabindex="0" data-view="aired" hidden>
 <p class="note">${data.episodes.length} episodes, in the order they first aired. Year labels mark the air year; shaded columns group each series. Filled dots mark species seen in the episode, hollow rings species only mentioned; the count on the right is episodes seen in.</p>
 <div class="scroll" data-chart="aired"></div>
 </section>
-<section class="view" data-view="universe" hidden>
+<section class="view" role="tabpanel" id="view-universe" aria-labelledby="tab-universe" tabindex="0" data-view="universe" hidden>
 <p class="note">The same episodes in in-universe chronological order, from time-travel trips to the 20th century to Discovery's 32nd century; episodes set in the same year keep air-date order. Year labels mark the in-universe year. Filled dots: seen; hollow rings: only mentioned.</p>
 <div class="scroll" data-chart="universe"></div>
 </section>
-<section class="view" data-view="pairs" hidden>
+<section class="view" role="tabpanel" id="view-pairs" aria-labelledby="tab-pairs" tabindex="0" data-view="pairs" hidden>
 <p class="note">How often two species are seen in the same episode, compared with chance: less often<span class="scale diverging"></span>more often. Grey is about what chance would give, and the strongest colours are 8 times more or less. A small dot means the pair do meet, but too rarely to compare; blank means they never do, and wouldn't be expected to. Species that appear together are placed side by side. The count on the right is episodes seen in.</p>
 <p class="note">Across all series, this mostly shows which species share a series. Pick one series to see who meets within it.</p>
 <div class="scroll" data-chart="pairs"></div>
 </section>
-<section class="view" data-view="variety" hidden>
+<section class="view" role="tabpanel" id="view-variety" aria-labelledby="tab-variety" tabindex="0" data-view="variety" hidden>
 <p class="note">How many of the ${data.aliens.length} species in these charts are seen in each episode, in the order they first aired. Each dot is an episode; the line is the average of the 25 episodes around it. Labels at the top mark where each series starts. Several series often aired at once, so pick one to follow it alone.</p>
 <div class="scroll" data-chart="variety"></div>
 </section>
-<section class="view" data-view="absences" hidden>
+<section class="view" role="tabpanel" id="view-absences" aria-labelledby="tab-absences" tabindex="0" data-view="absences" hidden>
 <p class="note">When each species was seen, by air date, in order of first appearance. Bars are stretches with no break of more than a year; thin lines are the gaps between them. In the shaded years there were no episodes at all, so nobody could appear. The number on the right is the most episodes missed in one gap. With some series picked, first appearances and absences are within those series.</p>
 <div class="scroll" data-chart="absences"></div>
 </section>
-<section class="view" data-view="mentions" hidden>
+<section class="view" role="tabpanel" id="view-mentions" aria-labelledby="tab-mentions" tabindex="0" data-view="mentions" hidden>
 <p class="note">How often each species is on screen or only talked about. Filled bars count the episodes it is seen in; hollow bars, the episodes that mention it without showing it. The number on the right is the share of its episodes that only mention it, with the most talked-about species first.</p>
 <div class="scroll" data-chart="mentions"></div>
 </section>
-<section class="view" data-view="quadrants" hidden>
+<section class="view" role="tabpanel" id="view-quadrants" aria-labelledby="tab-quadrants" tabindex="0" data-view="quadrants" hidden>
 <p class="note">Which quadrant each series leans towards, on a map of the galaxy. The lines cross at the average for all of Star Trek, so a dot in the Gamma corner means more Gamma species than usual, not mostly Gamma species. On the centred scale, the corners are the same size, so each half of an axis has its own scale. On the even scale, each axis has one scale all the way along. Humans, who are in every episode, and Q, who has no home quadrant, are left out. Pick a series to follow it from season to season.</p>
 <div class="scroll" data-chart="leaning"></div>
 <p class="note next">Where each series' species come from, humans included. An appearance is one species seen in one episode, so main characters' species weigh the most. Species count towards their home quadrant wherever they are met: Voyager's Vulcan and half-Klingon officers still count as Alpha and Beta.</p>
 <div class="scroll" data-chart="quadrants"></div>
 </section>
-<footer>Made by <a href="https://tristanhessell.github.io/">Tristan Hessell</a>. Episode data (episode lists, air dates, in-universe years and species) comes from <a href="https://memory-alpha.fandom.com/">Memory Alpha</a>, used under the <a href="https://creativecommons.org/licenses/by-nc/4.0/">Creative Commons Attribution-NonCommercial</a> licence. This is a non-commercial fan project and is not affiliated with Memory Alpha, Fandom, CBS Studios or Paramount. Star Trek and related marks are trademarks of CBS Studios Inc.</footer>
+<footer>Made by <a href="${SITE.author.url}">${esc(SITE.author.name)}</a>. Episode data (episode lists, air dates, in-universe years and species) comes from <a href="https://memory-alpha.fandom.com/">Memory Alpha</a>, used under the <a href="https://creativecommons.org/licenses/by-nc/4.0/">Creative Commons Attribution-NonCommercial</a> licence. This is a non-commercial fan project and is not affiliated with Memory Alpha, Fandom, CBS Studios or Paramount. Star Trek and related marks are trademarks of CBS Studios Inc.</footer>
 <div id="info" aria-live="polite">Tap a dot, species name, series, season or episode for details.</div>
 </main>
-<script type="application/json" id="episodes">${chartData(packed)}</script>
+<script type="application/json" id="episodes">${safeJson(packed)}</script>
 <script>
 ${chartScript()}
 </script>
@@ -260,9 +310,19 @@ ${chartScript()}
     // The details are about the view being left, so clear them along with its selection.
     for (const chart of Object.values(drawn)) chart.clear();
     info.textContent = hint;
-    document.querySelectorAll('.views button').forEach((x) => x.setAttribute('aria-selected', x === b));
+    document.querySelectorAll('.views button').forEach((x) => { x.setAttribute('aria-selected', x === b); x.tabIndex = x === b ? 0 : -1; });
     document.querySelectorAll('.view').forEach((v) => { v.hidden = v.dataset.view !== b.dataset.view; });
     drawCharts();
+  });
+  // The tabs are one tab stop. Arrow keys, Home and End move between them, opening each as it gets focus.
+  document.querySelector('.views').addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const tabs = [...document.querySelectorAll('.views button')], i = tabs.indexOf(e.target), last = tabs.length - 1;
+    const to = { ArrowLeft: i ? i - 1 : last, ArrowRight: i < last ? i + 1 : 0, Home: 0, End: last }[e.key];
+    if (i < 0 || to === undefined) return;
+    e.preventDefault();
+    tabs[to].focus();
+    tabs[to].click();
   });
   const hover = matchMedia('(hover: hover)').matches;
   let episodes, seasons, years;
@@ -386,7 +446,7 @@ function build(outDir = path.join(ROOT, 'dist')) {
   validate(data);
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'index.html'), renderPage(data));
-  for (const icon of ICONS) fs.copyFileSync(path.join(ROOT, 'assets', icon), path.join(outDir, icon));
+  for (const image of IMAGES) fs.copyFileSync(path.join(ROOT, 'assets', image), path.join(outDir, image));
   return path.join(outDir, 'index.html');
 }
 
