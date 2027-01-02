@@ -147,3 +147,9 @@ test('page follows the device theme unless one is saved, and applies that before
   blocked.setTheme('dark', true);
   assert.strictEqual(blocked.state()[0], 'dark');
 });
+
+test('page says when the data was last updated, without JavaScript', () => {
+  const html = renderPage({ ...loadData(), updated: '2026-03-04T05:06:07Z' });
+  assert.match(html, /Data last updated <time datetime="2026-03-04T05:06:07Z">4 March 2026 at 05:06 UTC<\/time>/);
+  assert.throws(() => validate({ ...loadData(), updated: undefined }), /bad "updated" time/);
+});
