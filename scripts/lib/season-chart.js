@@ -1,7 +1,7 @@
 // The species × season heatmap. Runs in the browser like episode-chart.js, which scripts/build.js inlines before it.
 // Its layouts have the same shape as the episode charts', with seasons in place of episodes (eps), so locate, moveFrom,
 // placeIn, scrollFor and boxOf from episode-chart.js work on them too.
-const { esc } = require('./episode-chart');
+const { esc, speciesLabel } = require('./episode-chart');
 
 // The seasons, series by series in the order they first aired, with how many episodes each species is seen in and only
 // mentioned in. Takes the output of unpackEpisodes. The season is the part of an episode's code before the "x".
@@ -35,7 +35,7 @@ function layoutSeasons({ aliens, seasons }, { series = [] } = {}) {
     return { ...a, marks, seen, mentioned };
   }).filter((r) => r.marks.size)
     .sort((x, y) => y.seen - x.seen || y.mentioned - x.mentioned || x.name.localeCompare(y.name));
-  const cell = 16, row = 24, left = 90, top = 50, right = 50;
+  const cell = 16, row = 24, left = 106, top = 50, right = 50;
   return {
     series, eps, rows, cell, row, left, top, header: 24,
     plot: eps.length * cell, width: left + eps.length * cell + right, height: top + rows.length * row + 10,
@@ -67,7 +67,7 @@ function renderSeasons(c) {
     return `<g fill="${r.colour}">${marks.join('')}</g><text class="count" x="${left + plot + 10}" y="${y + row / 2}" dominant-baseline="middle">${r.seen}</text>`;
   });
   const grid = rows.map((r, i) => `M${left} ${top + i * row + row / 2}H${left + plot}`).join('');
-  const names = rows.map((r, i) => `<text class="row" x="${left - 10}" y="${top + i * row + row / 2}" text-anchor="end" dominant-baseline="middle">${esc(r.name)}</text>`);
+  const names = rows.map((r, i) => speciesLabel(r, left, top + i * row + row / 2));
   const which = c.series.length ? [...new Set(eps.map((s) => s.seriesName))].join(', ') : 'Star Trek';
   return `<div class="chart"><svg class="names" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${left} ${height}" width="${left}" style="margin-right:-${left}px" aria-hidden="true">`
     + `<rect class="cursor" visibility="hidden"/>${names.join('')}</svg>`

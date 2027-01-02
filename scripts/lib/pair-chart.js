@@ -7,6 +7,8 @@ const { esc } = require('./episode-chart');
 const ENOUGH = 3;
 // Colour is strongest at this many doublings from chance: 8 times as often, or an eighth.
 const FULL = 3;
+// Cells at least one doubling from chance, so twice as often or half, also get a + or −.
+const SIGNED = 1 / FULL;
 
 // How a pair compares with chance, on a scale from -1 (far less often) through 0 (as expected) to 1 (far more often), or
 // null if there are too few episodes. Expected is how many they would share if each turned up independently of the other.
@@ -58,6 +60,7 @@ function layoutPairs({ aliens, episodes }, { series = [] } = {}) {
 
 function renderPairs(c) {
   const { eps, rows, cell, row, left, top, plot, width, height } = c;
+  const signs = [];
   const cells = rows.map((r, i) => {
     const y = top + i * row;
     return [...r.marks].map(([col, m]) => {
@@ -65,6 +68,7 @@ function renderPairs(c) {
       const box = (attrs) => `<rect x="${x + 1}" y="${y + 1}" width="${cell - 2}" height="${row - 2}" rx="2" ${attrs}/>`;
       if (m.self) return box('class="self"');
       if (m.level === null) return m.shared ? `<circle class="few" cx="${x + cell / 2}" cy="${y + row / 2}" r="2"/>` : '';
+      if (Math.abs(m.level) >= SIGNED) signs.push(`M${x + cell / 2 - 4} ${y + row / 2}h8${m.level > 0 ? 'm-4 -4v8' : ''}`);
       return box(`style="fill:color-mix(in srgb,var(--${m.level < 0 ? 'less' : 'more'}) ${Math.round(Math.abs(m.level) * 100)}%,var(--mid))"`);
     }).join('') + `<text class="count" x="${left + plot + 10}" y="${y + row / 2}" dominant-baseline="middle">${r.seen}</text>`;
   });
@@ -74,7 +78,7 @@ function renderPairs(c) {
   return `<div class="chart"><svg class="names" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${left} ${height}" width="${left}" style="margin-right:-${left}px" aria-hidden="true">`
     + `<rect class="cursor" visibility="hidden"/>${names.join('')}</svg>`
     + `<svg class="plot pairs" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" tabindex="0" role="application" aria-label="Alien species seen together in ${esc(which)} episodes. Use the arrow keys to move between pairs of species.">`
-    + `${heads.join('')}${cells.join('')}<rect class="cursor" visibility="hidden"/></svg></div>`;
+    + `${heads.join('')}${cells.join('')}<path class="sign" d="${signs.join('')}"/><rect class="cursor" visibility="hidden"/></svg></div>`;
 }
 
 const count = (n) => `${n} episode${n === 1 ? '' : 's'}`;

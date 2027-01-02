@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const esbuild = require('esbuild');
-const { ZOOMS, esc, orderEpisodes, packEpisodes, unpackEpisodes } = require('./lib/episode-chart');
+const { ZOOMS, esc, inkOn, quadrantLetter, orderEpisodes, packEpisodes, unpackEpisodes } = require('./lib/episode-chart');
 const { layoutSeries } = require('./lib/series-chart');
 const { renderSeriesTable } = require('./lib/series-table');
 
@@ -10,7 +10,9 @@ const ROOT = path.join(__dirname, '..');
 // The page's images, copied from assets/ to sit beside it. apple-touch-icon.png is icon.svg on a dark square, for phones' home screens.
 // preview.png is shown with links to the page.
 const IMAGES = ['icon.svg', 'apple-touch-icon.png', 'preview.png'];
-const QUADRANT_COLOURS = { Alpha: '#3b82f6', Beta: '#dc2626', Gamma: '#16a34a', Delta: '#d97706', '—': '#8b5cf6' };
+// Chosen to stay apart under the common kinds of colour blindness, and to stand out on both themes' backgrounds.
+// test/colours.test.js checks both, so run it after changing one.
+const QUADRANT_COLOURS = { Alpha: '#0a85ff', Beta: '#cc0011', Gamma: '#1d724f', Delta: '#e07829', '—': '#7c8594' };
 
 const SITE = {
   name: 'Aliens across Star Trek',
@@ -79,7 +81,7 @@ function renderPage(data) {
   // Its box needs a set width, or the minimum height would widen it, and the page with it, to keep the aspect ratio.
   const firstChart = layoutSeries(unpackEpisodes(packed)), { width, height } = firstChart;
   const legend = Object.entries(QUADRANT_COLOURS)
-    .map(([q, c]) => `<span><i style="background:${c}"></i>${q === '—' ? 'Extra-dimensional' : `${q} Quadrant`}</span>`)
+    .map(([q, c]) => `<span><i style="background:${c};color:${inkOn(c)}" aria-hidden="true">${quadrantLetter(q)}</i>${q === '—' ? 'Extra-dimensional' : `${q} Quadrant`}</span>`)
     .join('');
   return minifyPage(`<!DOCTYPE html>
 <html lang="en">
@@ -138,7 +140,7 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .4s; }
   p { color: var(--muted); margin: 0 0 1rem; }
   .legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 13px; color: var(--muted); margin-bottom: 1rem; }
-  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  .legend i { display: inline-block; width: 16px; height: 16px; border-radius: 3px; margin-right: 6px; font: 600 11px/16px system-ui, sans-serif; text-align: center; }
   svg { width: 100%; height: auto; }
   svg text { fill: var(--fg); font-size: 12px; }
   svg .col { font-weight: 600; font-size: 11px; fill: var(--muted); }
@@ -176,6 +178,8 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
   .variety text { paint-order: stroke; stroke: var(--bg); stroke-width: 5px; }
   .variety .cursor { stroke: var(--muted); stroke-opacity: .6; }
   svg .gone { stroke-width: 1.5; stroke-opacity: .55; }
+  svg .letter { font-size: 10px; font-weight: 600; }
+  svg .sign { fill: none; stroke: var(--fg); stroke-width: 1.75; }
   svg .part { font-size: 11px; font-weight: 600; }
   .note.next { margin-top: 2rem; }
   svg .corner { font-size: 13px; font-weight: 600; fill: var(--muted); }
@@ -261,7 +265,7 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
 <div class="scroll" data-chart="universe"></div>
 </section>
 <section class="view" role="tabpanel" id="view-pairs" aria-labelledby="tab-pairs" tabindex="0" data-view="pairs" hidden>
-<p class="note">How often two species are seen in the same episode, compared with chance: less often<span class="scale diverging"></span>more often. Grey is about what chance would give, and the strongest colours are 8 times more or less. A small dot means the pair do meet, but too rarely to compare; blank means they never do, and wouldn't be expected to. Species that appear together are placed side by side. The count on the right is episodes seen in.</p>
+<p class="note">How often two species are seen in the same episode, compared with chance: less often (−)<span class="scale diverging"></span>more often (+). Grey is about what chance would give, and the strongest colours are 8 times more or less. Pairs seen together at least twice as often as chance have a +, and at most half as often a −. A small dot means the pair do meet, but too rarely to compare; blank means they never do, and wouldn't be expected to. Species that appear together are placed side by side. The count on the right is episodes seen in.</p>
 <p class="note">Across all series, this mostly shows which species share a series. Pick one series to see who meets within it.</p>
 <div class="scroll" data-chart="pairs"></div>
 </section>
@@ -456,4 +460,4 @@ function build(outDir = path.join(ROOT, 'dist')) {
 
 if (require.main === module) console.log(`Wrote ${path.relative(ROOT, build())}`);
 
-module.exports = { loadData, validate, orderEpisodes, renderPage, build };
+module.exports = { QUADRANT_COLOURS, BACKGROUNDS, loadData, validate, orderEpisodes, renderPage, build };

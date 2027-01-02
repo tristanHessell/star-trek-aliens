@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { loadData } = require('../scripts/build');
+const { loadData, QUADRANT_COLOURS } = require('../scripts/build');
 const { packEpisodes, unpackEpisodes, locate, moveFrom } = require('../scripts/lib/episode-chart');
 const { derivePresence, layoutSeries, renderSeries, describeSeries } = require('../scripts/lib/series-chart');
 
@@ -9,8 +9,8 @@ const small = layoutSeries(unpackEpisodes(packEpisodes({
   series: [{ id: 'OLD', name: 'Old', start: 1966, end: 1969 }, { id: 'NEW', name: 'New', start: 2022, end: null }],
   aliens: [{ name: 'Ocampa', quadrant: 'Delta', mainCast: { NEW: 'Kes' } }, { name: "Jem'Hadar", quadrant: 'Gamma' }],
   episodes: [ep('OLD', '1', ["Jem'Hadar"]), ep('NEW', '1', ["Jem'Hadar", 'Ocampa']), ep('NEW', '2', [], ["Jem'Hadar"]), ep('NEW', '3', []), ep('OLD', '2', [], ['Ocampa'])],
-}, { Delta: '#fa0', Gamma: '#0a0' })));
-const real = layoutSeries(unpackEpisodes(packEpisodes(loadData(), {})));
+}, { Delta: '#ffaa00', Gamma: '#00aa00' })));
+const real = layoutSeries(unpackEpisodes(packEpisodes(loadData(), QUADRANT_COLOURS)));
 
 test('works out each level from the episodes a species is seen or mentioned in', () => {
   const eps = [['A', 'B', 'C'], ['A', 'B'], ['A', 'B'], ['B'], [], [], [], []].map((seen, i) => ep('TOS', String(i), seen, i === 1 ? ['D'] : []));
@@ -55,4 +55,10 @@ test('every cell can be reached, even where a species is absent', () => {
   assert.deepStrictEqual(locate(real, real.left + (col + 0.5) * real.cell, real.top + (row + 0.5) * real.row), { row, col });
   assert.deepStrictEqual(moveFrom(real, { row, col: col - 1 }, 'ArrowRight'), { row, col });
   assert.match(describeSeries(real, { row, col }), / not in /);
+});
+
+test('names each quadrant by letter as well as colour, and never fades a dot', () => {
+  const html = renderSeries(real), letters = [...html.matchAll(/class="letter"[^>]*>(.)</g)].map((m) => m[1]);
+  assert.deepStrictEqual(letters, real.rows.map((r) => (r.quadrant === '—' ? 'X' : r.quadrant[0])));
+  assert.ok(!html.includes('fill-opacity'));
 });

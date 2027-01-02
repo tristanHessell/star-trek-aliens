@@ -1,7 +1,7 @@
 // Paired bars for each species: the episodes it is seen in, and those that only mention it. Runs in the browser like
 // episode-chart.js, which scripts/build.js inlines before it. Its layouts have the same shape as the episode charts', with
 // a single column holding a species' two bars, so the pointer and keyboard code works on them.
-const { esc } = require('./episode-chart');
+const { esc, speciesLabel } = require('./episode-chart');
 
 const COLUMN = { name: 'Episodes' };
 
@@ -13,7 +13,7 @@ function layoutMentions({ aliens, episodes }, { series = [] } = {}) {
     return { ...a, seen, mentioned, share: mentioned.length / (seen.length + mentioned.length), marks: new Map([[0, 'both']]) };
   }).filter((r) => r.seen.length + r.mentioned.length)
     .sort((x, y) => y.share - x.share || y.mentioned.length - x.mentioned.length || y.seen.length - x.seen.length || x.name.localeCompare(y.name));
-  const row = 30, left = 90, top = 40, right = 70, cell = 780;
+  const row = 30, left = 106, top = 40, right = 70, cell = 780;
   return {
     series, eps: [COLUMN], rows, within, cell, row, left, top, header: 0, longest: Math.max(...rows.map((r) => Math.max(r.seen.length, r.mentioned.length))),
     plot: cell, width: left + cell + right, height: top + rows.length * row + 10,
@@ -35,7 +35,7 @@ function renderMentions(c) {
       + `<text class="row" x="${left + plot + 10}" y="${y + row / 2}" dominant-baseline="middle">${percent(r.share)}</text>`;
   });
   const bands = rows.map((_, i) => (i % 2 ? '' : `<rect class="band" x="0" y="${top + i * row}" width="${width}" height="${row}"/>`)).join('');
-  const names = rows.map((r, i) => `<text class="row" x="${left - 10}" y="${top + i * row + row / 2}" text-anchor="end" dominant-baseline="middle">${esc(r.name)}</text>`);
+  const names = rows.map((r, i) => speciesLabel(r, left, top + i * row + row / 2));
   const which = c.series.length ? [...new Set(within.map((e) => e.seriesName))].join(', ') : 'Star Trek';
   return `<div class="chart"><svg class="names" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${left} ${height}" width="${left}" style="margin-right:-${left}px" aria-hidden="true">`
     + `${bands}<rect class="cursor" visibility="hidden"/>${names.join('')}</svg>`

@@ -1,7 +1,7 @@
 // Which quadrants each series' species come from, as a stacked bar per series. Runs in the browser like episode-chart.js,
 // which scripts/build.js inlines before it. Its layouts have the same shape as the episode charts', with quadrants as the
 // columns (eps), but the parts of a bar differ in width, so it has its own locatePart and partBox.
-const { esc } = require('./episode-chart');
+const { esc, inkOn, quadrantLetter } = require('./episode-chart');
 
 const QUADRANTS = [['Alpha', 'Alpha Quadrant'], ['Beta', 'Beta Quadrant'], ['Gamma', 'Gamma Quadrant'], ['Delta', 'Delta Quadrant'], ['—', 'Extra-dimensional']]
   .map(([id, name]) => ({ id, name }));
@@ -52,13 +52,6 @@ function partBox(c, { row, col }) {
   return { x: m ? c.left + m.start * c.plot : 0, y: c.top + on * c.row, width: m ? m.share * c.plot : c.left, height: c.row };
 }
 
-// Black or white, whichever stands out more on a colour (WCAG contrast).
-function inkOn(hex) {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return 1.05 / (light + 0.05) > (light + 0.05) / 0.05 ? '#fff' : '#000';
-}
-
 const percent = (share) => (share < 0.01 ? 'under 1%' : `${Math.round(share * 100)}%`);
 
 function renderQuadrants(c) {
@@ -68,8 +61,11 @@ function renderQuadrants(c) {
     return [...r.marks].map(([col, m]) => {
       const x = left + m.start * plot, w = m.share * plot;
       // A gap between parts, but never so wide that it hides a thin one.
+      const letter = quadrantLetter(c.eps[col].id), full = `${letter} ${percent(m.share)}`;
+      // The letter and share if they fit, or else the letter alone.
+      const text = w >= 6 + 7 * full.length ? full : w >= 14 ? letter : '';
       return `<rect x="${x.toFixed(1)}" y="${y + 5}" width="${Math.max(1, w - 2).toFixed(1)}" height="${row - 10}" rx="${w > 8 ? 2 : 0}" fill="${colours[col]}"/>`
-        + (w >= 34 ? `<text class="part" x="${(x + w / 2 - 1).toFixed(1)}" y="${y + row / 2}" text-anchor="middle" dominant-baseline="middle" style="fill:${inkOn(colours[col])}">${percent(m.share)}</text>` : '');
+        + (text ? `<text class="part" x="${(x + w / 2 - 1).toFixed(1)}" y="${y + row / 2}" text-anchor="middle" dominant-baseline="middle" style="fill:${inkOn(colours[col])}">${text}</text>` : '');
     }).join('') + `<text class="count" x="${left + plot + 10}" y="${y + row / 2}" dominant-baseline="middle">${r.total}</text>`;
   });
   const names = rows.map((r, i) => `<text class="row" x="${left - 10}" y="${top + i * row + row / 2}" text-anchor="end" dominant-baseline="middle">${esc(r.name)}</text>`);
@@ -86,4 +82,4 @@ function describeQuadrants(c, { row, col }) {
   return `${r.fullName}, ${c.eps[col].name}: ${m.n} of ${r.total} appearances (${percent(m.share)}): ${species.join(', ')}`;
 }
 
-module.exports = { layoutQuadrants, locatePart, partBox, inkOn, renderQuadrants, describeQuadrants };
+module.exports = { layoutQuadrants, locatePart, partBox, renderQuadrants, describeQuadrants };

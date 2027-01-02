@@ -1,8 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { loadData } = require('../scripts/build');
-const { packEpisodes, unpackEpisodes } = require('../scripts/lib/episode-chart');
-const { layoutQuadrants, locatePart, partBox, inkOn, renderQuadrants, describeQuadrants } = require('../scripts/lib/quadrant-chart');
+const { packEpisodes, unpackEpisodes, inkOn } = require('../scripts/lib/episode-chart');
+const { layoutQuadrants, locatePart, partBox, renderQuadrants, describeQuadrants } = require('../scripts/lib/quadrant-chart');
 
 const ep = (series, aired, aliens) => ({ series, seriesName: `The ${series}`, aired, aliens, mentioned: ['D'] });
 const small = {
@@ -46,4 +46,9 @@ test('covers every quadrant and appearance in the real data', () => {
   assert.strictEqual(chart.rows.at(-1).total, data.episodes.reduce((n, e) => n + e.aliens.length, 0));
   assert.deepStrictEqual(chart.rows.slice(0, -1).map((r) => r.name), data.series.map((s) => s.id));
   assert.ok(!/NaN|undefined/.test(renderQuadrants(chart)));
+});
+
+test('labels parts with their quadrant letter and share', () => {
+  const labels = [...renderQuadrants(c).matchAll(/class="part"[^>]*>([^<]*)</g)].map((m) => m[1]);
+  assert.deepStrictEqual(labels.slice(0, 2), ['A 75%', 'D 25%']);
 });

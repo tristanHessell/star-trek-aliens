@@ -68,3 +68,12 @@ test('draws dots for rare pairs, and works with the pointer and filter code', ()
   assert.deepStrictEqual(placeIn(c, one, at(c, 'A', 'B')), at(one, 'A', 'B'));
   assert.strictEqual(placeIn(c, one, at(c, 'C', 'A')), null);
 });
+
+test('marks pairs at least twice or half as frequent as chance with a sign', () => {
+  const chart = layoutPairs(unpackEpisodes(packEpisodes(loadData(), {}))), levels = chart.rows.flatMap((r) => [...r.marks.values()]).map((m) => m.level ?? 0);
+  const d = renderPairs(chart).match(/class="sign" d="([^"]*)"/)[1];
+  const more = levels.filter((l) => l >= 1 / 3).length, less = levels.filter((l) => l <= -1 / 3).length;
+  assert.ok(more && less);
+  assert.strictEqual((d.match(/M/g) || []).length, more + less);
+  assert.strictEqual((d.match(/v8/g) || []).length, more);
+});
