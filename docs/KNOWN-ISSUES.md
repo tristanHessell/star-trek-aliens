@@ -34,10 +34,6 @@ Each character's species is read from their Memory Alpha page, so the hand-kept 
 - **Unnamed characters are read from their links:** a cast link such as "Klingon 24th criminal 001" counts as the species it names. A name that mentions a species without being one, such as "Cardassian Computer Voice", has to be listed in `data/characters.json`.
 - **Weekly refresh can stop:** GitHub switches off scheduled workflows in public repositories after 60 days without activity. If the "Refresh data" workflow stops running, turn it back on in the Actions tab.
 
-## 5. Usability
-
-- **Series labels:** with all series shown, short runs of a series in the in-universe view get no label, only shading.
-
-## 6. Series levels are thresholds
+## 5. Series levels are thresholds
 
 The series view's levels come from fixed cut-offs (central: seen in at least half the episodes; recurring: 3 or more), so cells near a cut-off can look wrong. Klingons in Discovery are seen in 32 of 65 episodes and come out as recurring, one episode short of central. Main characters who leave or join partway are handled with `mainCast` in `data/aliens.json`. Add one there when a series' main-cast species shows as less than central.

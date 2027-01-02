@@ -45,6 +45,38 @@ const ZOOMS = [{ label: 'Small', cell: 5, dot: 2.4 }, { label: 'Medium', cell: 1
 // How far, in px, a tap can be from a dot and still pick it. Twice this is about the size of a fingertip.
 const SNAP = 22;
 
+// The strip above the plot has a tick per episode, in lanes: series whose episodes interleave get a lane each, so that a
+// label can say whose ticks they are. Sizes in px: a lane's height, the room a label needs, how far apart a series'
+// episodes can be and still share a lane without a new label, and how often a label repeats along a lane.
+const LANE = 26, LABEL = 30, GAP = 150, REPEAT = 200;
+
+// Each episode's lane, and where the labels go. Every tick belongs to the nearest label to its left in its lane.
+function layoutLanes(eps, cell) {
+  const spans = [], latest = new Map();
+  eps.forEach((e, i) => {
+    let span = latest.get(e.series);
+    if (!span || (i - span.cols.at(-1)) * cell > GAP) {
+      span = { series: e.series, cols: [] };
+      spans.push(span);
+      latest.set(e.series, span);
+    }
+    span.cols.push(i);
+  });
+  const ends = [], laneOf = [], labels = [];
+  for (const { series, cols } of spans) {
+    const x = cols[0] * cell;
+    let lane = ends.findIndex((end) => end <= x);
+    if (lane === -1) lane = ends.length;
+    let last = -Infinity;
+    for (const col of cols) {
+      laneOf[col] = lane;
+      if (col * cell - last >= REPEAT) { labels.push({ series, lane, col }); last = col * cell; }
+    }
+    ends[lane] = Math.max((cols.at(-1) + 1) * cell, last + LABEL);
+  }
+  return { count: ends.length, laneOf, labels };
+}
+
 // Everything needed to draw a chart, of the given series or of all if none are given, and look things up in it. rows[].marks maps an episode's column to 'seen' or 'mentioned'.
 function layoutChart({ aliens, episodes }, order, { zoom = 0, series = [] } = {}) {
   const eps = orderEpisodes(series.length ? episodes.filter((e) => series.includes(e.series)) : episodes, order);
@@ -60,9 +92,10 @@ function layoutChart({ aliens, episodes }, order, { zoom = 0, series = [] } = {}
   }).filter((r) => r.marks.size)
     .sort((x, y) => y.seen - x.seen || y.mentioned - x.mentioned || x.name.localeCompare(y.name));
   const { cell, dot } = ZOOMS[zoom];
-  const row = 24, left = 106, top = 74, right = 60;
+  const lanes = layoutLanes(eps, cell);
+  const row = 24, left = 106, header = lanes.count * LANE + 4, top = header + 24, right = 60;
   return {
-    order, series, eps, rows, cell, row, left, top, header: 30, dot,
+    order, series, eps, rows, cell, row, left, top, header, lanes, dot,
     plot: eps.length * cell, width: left + eps.length * cell + right, height: top + rows.length * row + 20,
   };
 }
@@ -92,12 +125,14 @@ function circles(xs, y, r) {
 
 // The plot, and the species names as a separate strip over its left end, which CSS keeps in view as the plot scrolls.
 function renderChart(c) {
-  const { eps, rows, cell, row, left, top, header, dot, plot, width, height } = c;
+  const { eps, rows, cell, row, left, top, header, lanes, dot, plot, width, height } = c;
   const right = left + plot;
   const which = c.series.length ? [...new Set(eps.map((e) => e.seriesName))].join(', ') : 'Star Trek';
-  const labels = [], bands = [], ticks = [], tick = cell > 5 ? 2 : 1;
-  // Shade every other run of consecutive episodes from one series, and label the runs and changes of year.
-  let shade = false, lastMark, seriesEnd = -Infinity, markEnd = -Infinity;
+  const laneTop = (lane) => top - header + lane * LANE;
+  const labels = lanes.labels.map((l) => `<text class="col" x="${left + l.col * cell}" y="${laneTop(l.lane) + 12}">${esc(l.series)}</text>`);
+  const bands = [], ticks = [], tick = cell > 5 ? 2 : 1;
+  // Shade every other run of consecutive episodes from one series, and label the changes of year.
+  let shade = false, lastMark, markEnd = -Infinity;
   eps.forEach((e, i) => {
     const x = left + i * cell;
     if (i === 0 || eps[i - 1].series !== e.series) {
@@ -105,15 +140,13 @@ function renderChart(c) {
       let len = 1;
       while (eps[i + len] && eps[i + len].series === e.series) len++;
       if (shade) bands.push(`M${x} ${top - header}h${len * cell}V${height}h${-len * cell}z`);
-      // Label a run only if it is wide enough to hold the label, so short interleaved runs don't mislabel long ones.
-      if (x >= seriesEnd && len * cell >= 26) { labels.push(`<text class="col" x="${x + 2}" y="${top - 36}">${esc(e.series)}</text>`); seriesEnd = x + 34; }
     }
     const mark = ORDERS[c.order].mark(e);
     if (mark !== lastMark && x >= markEnd) {
-      labels.push(`<text class="year" x="${x + 2}" y="${top - 52}">${mark}</text>`);
+      labels.push(`<text class="year" x="${x + 2}" y="${top - header - 8}">${mark}</text>`);
       lastMark = mark; markEnd = x + 32;
     }
-    ticks.push(`M${x + (cell - tick) / 2} ${top - 22}h${tick}v14h${-tick}z`);
+    ticks.push(`M${x + (cell - tick) / 2} ${laneTop(lanes.laneOf[i]) + 16}h${tick}v9h${-tick}z`);
   });
   const lines = rows.map((r, i) => {
     const y = top + i * row + row / 2;

@@ -146,3 +146,24 @@ test('an episode hidden behind the names does not count as on screen', () => {
   const x = boxOf(from, { row: 0, col: 0 }).x + from.cell / 2 - 10;
   assert.strictEqual(scrollFor(from, to, x, 300, { row: 0, col: 0 }), scrollFor(from, to, x, 300, null));
 });
+
+test('every episode can be traced to a label of its own series', () => {
+  const all = unpackEpisodes(packEpisodes(loadData(), COLOURS));
+  for (const order of ['aired', 'universe']) {
+    for (const zoom of [0, 1, 2]) {
+      const { eps, cell, lanes } = layoutChart(all, order, { zoom });
+      eps.forEach((e, col) => {
+        const before = lanes.labels.filter((l) => l.lane === lanes.laneOf[col] && l.col <= col);
+        const label = before.reduce((a, b) => (b.col > a.col ? b : a));
+        assert.strictEqual(label.series, e.series, `${order} ${zoom}: ${e.series} ${e.code}`);
+      });
+      // Labels in a lane don't overlap.
+      for (let lane = 0; lane < lanes.count; lane++) {
+        const xs = lanes.labels.filter((l) => l.lane === lane).map((l) => l.col * cell).sort((a, b) => a - b);
+        xs.slice(1).forEach((x, i) => assert.ok(x - xs[i] >= 28, `${order} ${zoom}: labels at ${xs[i]} and ${x}`));
+      }
+      assert.ok(lanes.count <= 4, `${order} ${zoom}: ${lanes.count} lanes`);
+    }
+  }
+  assert.strictEqual(layoutChart(all, 'universe', { series: ['TNG'] }).lanes.count, 1);
+});
