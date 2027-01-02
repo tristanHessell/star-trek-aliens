@@ -60,11 +60,28 @@ function layoutChart({ aliens, episodes }, order, { zoom = 0, series = [] } = {}
   }).filter((r) => r.marks.size)
     .sort((x, y) => y.seen - x.seen || y.mentioned - x.mentioned || x.name.localeCompare(y.name));
   const { cell, dot } = ZOOMS[zoom];
-  const row = 24, left = 90, top = 74, right = 60;
+  const row = 24, left = 106, top = 74, right = 60;
   return {
     order, series, eps, rows, cell, row, left, top, header: 30, dot,
     plot: eps.length * cell, width: left + eps.length * cell + right, height: top + rows.length * row + 20,
   };
+}
+
+// Black or white, whichever stands out more on a colour (WCAG contrast).
+function inkOn(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (light + 0.05) > (light + 0.05) / 0.05 ? '#fff' : '#000';
+}
+
+// The letter that stands for a quadrant wherever its colour is used, so that nothing relies on telling colours apart.
+const quadrantLetter = (quadrant) => (quadrant === '—' ? 'X' : quadrant[0]);
+
+// A species' name beside its row, then its quadrant's letter on the quadrant's colour.
+function speciesLabel({ name, quadrant, colour }, left, y) {
+  return `<text class="row" x="${left - 28}" y="${y}" text-anchor="end" dominant-baseline="middle">${esc(name)}</text>`
+    + `<rect x="${left - 23}" y="${y - 7}" width="14" height="14" rx="3" fill="${colour}"/>`
+    + `<text class="letter" x="${left - 16}" y="${y}" text-anchor="middle" dominant-baseline="central" style="fill:${inkOn(colour)}">${quadrantLetter(quadrant)}</text>`;
 }
 
 // Path data for a row of circles.
@@ -106,7 +123,7 @@ function renderChart(c) {
       + `<text class="count" x="${right + 10}" y="${y}" dominant-baseline="middle">${r.seen}</text>`;
   });
   const grid = rows.map((r, i) => `M${left} ${top + i * row + row / 2}H${right}`).join('');
-  const names = rows.map((r, i) => `<text class="row" x="${left - 10}" y="${top + i * row + row / 2}" text-anchor="end" dominant-baseline="middle">${esc(r.name)}</text>`);
+  const names = rows.map((r, i) => speciesLabel(r, left, top + i * row + row / 2));
   return `<div class="chart"><svg class="names" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${left} ${height}" width="${left}" style="margin-right:-${left}px" aria-hidden="true">`
     + `<rect class="cursor" visibility="hidden"/>${names.join('')}</svg>`
     + `<svg class="plot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" tabindex="0" role="application" aria-label="Alien species by ${esc(which)} episode, ordered ${ORDERS[c.order].label}. Use the arrow keys to move between species and episodes.">`
@@ -189,4 +206,4 @@ function moveFrom(c, at, key, near = at.col) {
   return { row: to, col: [...c.rows[to].marks.keys()].reduce((a, b) => (Math.abs(b - near) < Math.abs(a - near) ? b : a)) };
 }
 
-module.exports = { ORDERS, ZOOMS, SNAP, esc, orderEpisodes, packEpisodes, unpackEpisodes, layoutChart, renderChart, locate, placeIn, scrollFor, boxOf, describe, moveFrom };
+module.exports = { ORDERS, ZOOMS, SNAP, esc, orderEpisodes, packEpisodes, unpackEpisodes, layoutChart, renderChart, locate, placeIn, scrollFor, boxOf, describe, moveFrom, inkOn, quadrantLetter, speciesLabel };

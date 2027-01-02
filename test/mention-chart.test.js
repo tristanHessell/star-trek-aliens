@@ -5,7 +5,7 @@ const { layoutMentions, renderMentions, describeMentions } = require('../scripts
 
 const ep = (series, aliens, mentioned = []) => ({ series, seriesName: series, aliens, mentioned });
 const small = {
-  aliens: ['A', 'B', 'C', 'Z'].map((name) => ({ name, colour: '#00f' })),
+  aliens: ['A', 'B', 'C', 'Z'].map((name) => ({ name, quadrant: 'Beta', colour: '#0000ff' })),
   episodes: [ep('ONE', ['A'], ['B']), ep('ONE', ['A', 'B']), ep('TWO', ['A'], ['B', 'C']), ep('TWO', ['A'], ['B'])],
 };
 const c = layoutMentions(small);
@@ -17,7 +17,7 @@ test('puts the species most often only mentioned first, and leaves out absent on
 
 test('draws a filled bar for seen and a hollow one for mentioned', () => {
   const html = renderMentions(c);
-  assert.strictEqual(html.match(/fill="#00f"/g).length, 2);
+  assert.strictEqual(html.match(/height="11" rx="2" fill="#0000ff"/g).length, 2);
   assert.strictEqual(html.match(/class="named"/g).length, 2);
 });
 

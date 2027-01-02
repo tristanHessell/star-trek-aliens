@@ -1,9 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { loadData, renderPage } = require('../scripts/build');
+const { loadData, renderPage, QUADRANT_COLOURS: COLOURS } = require('../scripts/build');
 const { packEpisodes, unpackEpisodes, layoutChart, renderChart, locate, placeIn, scrollFor, boxOf, describe, moveFrom } = require('../scripts/lib/episode-chart');
 
-const COLOURS = { Alpha: '#00f', Beta: '#f00' };
 const ep = (code, year, aliens, mentioned = []) => ({ series: 'TOS', code, title: `T${code}`, aired: `1966-09-0${code}`, year, aliens, mentioned });
 const small = {
   series: [{ id: 'TOS', name: 'The Original Series' }],
@@ -117,9 +116,10 @@ test('zooming and filtering keep the selection and the place on screen', () => {
   const from = layoutChart(all, 'aired'), to = layoutChart(all, 'aired', { zoom: 2 });
   const at = { row: 1, col: [...from.rows[1].marks.keys()][200] };
   const middle = (c, p) => boxOf(c, p).x + c.cell / 2;
-  const scroll = middle(from, at) - 100;
+  // Just clear of the names, which cover the left end of the view.
+  const gap = from.left + 10, scroll = middle(from, at) - gap;
   assert.deepStrictEqual(placeIn(from, to, at), at);
-  assert.strictEqual(middle(to, at) - scrollFor(from, to, scroll, 360, at), 100);
+  assert.strictEqual(middle(to, at) - scrollFor(from, to, scroll, 360, at), gap);
   // With nothing selected in view, the episode in the middle stays there.
   const x = scrollFor(from, to, 1000, 360, null) + (from.left + 360) / 2;
   assert.strictEqual(Math.floor((x - to.left) / to.cell), Math.floor((1000 + (from.left + 360) / 2 - from.left) / from.cell));

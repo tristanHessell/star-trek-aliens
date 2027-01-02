@@ -1,7 +1,7 @@
 // When each species first and last appeared, and its absences in between. Runs in the browser like episode-chart.js, which
 // scripts/build.js inlines before it. Its layouts have the same shape as the episode charts', with calendar years as the
 // columns (eps), so the pointer and keyboard code works on them. Bars are drawn at exact air dates within those columns.
-const { esc, orderEpisodes } = require('./episode-chart');
+const { esc, orderEpisodes, speciesLabel } = require('./episode-chart');
 
 // A break is more than a year unseen. Shorter ones are mostly those between seasons. A break is only an absence if there
 // were episodes to miss: nobody could appear while the show was off air.
@@ -49,7 +49,7 @@ function layoutAbsences({ aliens, episodes, years }, { series = [] } = {}) {
     });
     return { ...a, marks, seen, spans, absences: breaks.filter((x) => x.missed).sort((x, y) => y.missed - x.missed) };
   }).filter(Boolean).sort((x, y) => place.get(x.seen[0]) - place.get(y.seen[0]) || y.seen.length - x.seen.length || x.name.localeCompare(y.name));
-  const cell = Math.min(60, Math.max(13, Math.floor(780 / eps.length))), row = 24, left = 90, top = 50, right = 70;
+  const cell = Math.min(60, Math.max(13, Math.floor(780 / eps.length))), row = 24, left = 106, top = 50, right = 70;
   return {
     series, eps, rows, within, offAir, cell, row, left, top, header: 24,
     plot: eps.length * cell, width: left + eps.length * cell + right, height: top + rows.length * row + 10,
@@ -77,7 +77,7 @@ function renderAbsences(c) {
     return `<g fill="${r.colour}" stroke="${r.colour}"><path class="gone" d="M${x(r.seen[0])} ${y}H${x(r.seen.at(-1))}"/><g stroke="none">${bars}</g></g>`
       + `<text class="count" x="${left + plot + 10}" y="${y}" dominant-baseline="middle">${r.absences.length ? r.absences[0].missed : '–'}</text>`;
   });
-  const names = rows.map((r, i) => `<text class="row" x="${left - 10}" y="${top + i * row + row / 2}" text-anchor="end" dominant-baseline="middle">${esc(r.name)}</text>`);
+  const names = rows.map((r, i) => speciesLabel(r, left, top + i * row + row / 2));
   const which = c.series.length ? [...new Set(within.map((e) => e.seriesName))].join(', ') : 'Star Trek';
   return `<div class="chart"><svg class="names" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${left} ${height}" width="${left}" style="margin-right:-${left}px" aria-hidden="true">`
     + `<rect class="cursor" visibility="hidden"/>${names.join('')}</svg>`

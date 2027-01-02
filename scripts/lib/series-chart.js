@@ -2,7 +2,7 @@
 // episode-chart.js, which scripts/build.js inlines before it. Its layout has the same shape as the episode charts', with
 // series as the columns (eps), so the pointer and keyboard code works on it. Every cell has a mark, even an empty one, so
 // that each can be selected.
-const { esc } = require('./episode-chart');
+const { esc, speciesLabel } = require('./episode-chart');
 
 const LEVEL_LABEL = { 0: 'mentioned only', 1: 'occasional', 2: 'recurring', 3: 'main cast / central' };
 
@@ -40,7 +40,7 @@ function layoutSeries({ series, aliens, episodes }) {
   const rows = rank(derivePresence({ series, aliens, episodes })).map((a) => ({
     ...a, marks: new Map(series.map((s, i) => [i, s.id in a.presence ? { level: a.presence[s.id], ...a.counts[s.id] } : {}])),
   }));
-  const cell = 34, row = 34, left = 90, top = 70, right = 140;
+  const cell = 34, row = 34, left = 106, top = 70, right = 140;
   return {
     eps: series, rows, cell, row, left, top, header: top,
     plot: series.length * cell, width: left + series.length * cell + right, height: top + rows.length * row + 20,
@@ -48,6 +48,7 @@ function layoutSeries({ series, aliens, episodes }) {
 }
 
 // Unlike most of the other charts, this one grows to fill the page, so the names' strip is sized as a share of the width.
+// The dots are solid, as fading them would make the quadrants' colours harder to tell apart.
 // It never shrinks below full size, which keeps its labels readable on phones, where it scrolls sideways instead.
 function renderSeries(c) {
   const { eps, rows, cell, row, left, top, plot, width, height } = c;
@@ -57,15 +58,15 @@ function renderSeries(c) {
     const y = top + i * row + row / 2;
     const cells = [...r.marks].map(([col, { level }]) => {
       const cx = left + col * cell + cell / 2;
-      return level ? `<circle cx="${cx}" cy="${y}" r="${4 + level * 3}" fill="${r.colour}" fill-opacity="${0.35 + level * 0.2}"/>`
+      return level ? `<circle cx="${cx}" cy="${y}" r="${4 + level * 3}" fill="${r.colour}"/>`
         : level === 0 ? `<circle class="named" cx="${cx}" cy="${y}" r="4" stroke="${r.colour}"/>`
           : `<circle class="empty" cx="${cx}" cy="${y}" r="2"/>`;
     });
     const n = [...r.marks.values()].filter((m) => m.level > 0).length, x = left + plot + 12;
-    return `${cells.join('')}<rect x="${x}" y="${y - 6}" width="${n * 8}" height="12" rx="3" fill="${r.colour}" fill-opacity="0.7"/>`
+    return `${cells.join('')}<rect x="${x}" y="${y - 6}" width="${n * 8}" height="12" rx="3" fill="${r.colour}"/>`
       + `<text class="count" x="${x + n * 8 + 6}" y="${y}" dominant-baseline="middle">${n}</text>`;
   });
-  const names = rows.map((r, i) => `<text class="row" x="${left - 10}" y="${top + i * row + row / 2}" text-anchor="end" dominant-baseline="middle">${esc(r.name)}</text>`);
+  const names = rows.map((r, i) => speciesLabel(r, left, top + i * row + row / 2));
   const share = `${(100 * left) / width}%`;
   return `<div class="chart fit" style="min-width:${width}px"><svg class="names" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${left} ${height}" style="width:${share};margin-right:-${share}" aria-hidden="true">`
     + `${bands(left)}<rect class="cursor" visibility="hidden"/>${names.join('')}</svg>`

@@ -1,12 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { loadData } = require('../scripts/build');
+const { loadData, QUADRANT_COLOURS } = require('../scripts/build');
 const { packEpisodes, unpackEpisodes, placeIn } = require('../scripts/lib/episode-chart');
 const { groupYears, layoutAbsences, renderAbsences, describeAbsence } = require('../scripts/lib/absence-chart');
 
 const ep = (series, title, aired, aliens, mentioned = []) => ({ series, seriesName: series, code: '1x01', title, aired, aliens, mentioned });
 const small = groupYears({
-  aliens: ['B', 'A', 'Z'].map((name) => ({ name, colour: '#00f' })),
+  aliens: ['B', 'A', 'Z'].map((name) => ({ name, quadrant: 'Beta', colour: '#0000ff' })),
   episodes: [
     ep('ONE', 'e1', '1970-01-01', ['A']), ep('ONE', 'e2', '1970-07-01', ['A', 'B']), ep('ONE', 'e3', '1971-06-01', ['B'], ['A']),
     ep('TWO', 'e4', '1975-01-01', ['B'], ['Z']), ep('TWO', 'e5', '1976-01-01', ['A']),
@@ -47,10 +47,10 @@ test('covers only the chosen series, and keeps the place', () => {
 
 test('describes every mark in the real data', () => {
   const data = loadData();
-  const years = groupYears(unpackEpisodes(packEpisodes(data, {})));
+  const years = groupYears(unpackEpisodes(packEpisodes(data, QUADRANT_COLOURS)));
   for (const series of [[], ...data.series.map((s) => [s.id])]) {
     const chart = layoutAbsences(years, { series });
-    assert.ok(!/NaN|undefined/.test(renderAbsences(chart).replace(/(fill|stroke)="undefined"/g, '')));
+    assert.ok(!/NaN|undefined/.test(renderAbsences(chart)));
     chart.rows.forEach((r, row) => { for (const col of [-1, ...r.marks.keys()]) assert.ok(!/NaN|undefined/.test(describeAbsence(chart, { row, col }))); });
   }
 });
