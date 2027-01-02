@@ -30,11 +30,11 @@ const DARK = `color-scheme: dark; --fg: #e5e7eb; --muted: #9ca3af; --band: #1f29
 function loadData(root = ROOT) {
   const series = JSON.parse(fs.readFileSync(path.join(root, 'data/series.json'), 'utf8'));
   const { aliens } = JSON.parse(fs.readFileSync(path.join(root, 'data/aliens.json'), 'utf8'));
-  const { episodes } = JSON.parse(fs.readFileSync(path.join(root, 'data/episodes.json'), 'utf8'));
-  return { series, aliens, episodes };
+  const { updated, episodes } = JSON.parse(fs.readFileSync(path.join(root, 'data/episodes.json'), 'utf8'));
+  return { series, aliens, episodes, updated };
 }
 
-function validate({ series, aliens, episodes = [] }) {
+function validate({ series, aliens, episodes = [], updated }) {
   const ids = new Set(series.map((s) => s.id));
   for (const a of aliens) {
     for (const id of Object.keys(a.mainCast || {})) {
@@ -52,7 +52,12 @@ function validate({ series, aliens, episodes = [] }) {
       if (!names.has(n)) throw new Error(`${label}: unknown species "${n}"`);
     }
   }
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(updated) || Number.isNaN(Date.parse(updated))) throw new Error(`data/episodes.json: bad "updated" time "${updated}"`);
 }
+
+// How the time the data last changed is written: in UTC in the page itself, then in the reader's own time zone by its script.
+const TIME_FORMAT = { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short' };
+const formatTime = (time, timeZone) => new Date(time).toLocaleString('en-GB', { ...TIME_FORMAT, timeZone });
 
 // The chart code as a script defining EpisodeChart and the objects for the other charts, and its data as JSON that can't close the script element early.
 const inline = (name, file) => `const ${name} = (() => { const module = {};\n${fs.readFileSync(path.join(__dirname, 'lib', file), 'utf8')}\nreturn module.exports; })();`;
@@ -287,7 +292,7 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
 <p class="note next">Where each series' species come from, humans included. An appearance is one species seen in one episode, so main characters' species weigh the most. Species count towards their home quadrant wherever they are met: Voyager's Vulcan and half-Klingon officers still count as Alpha and Beta.</p>
 <div class="scroll" data-chart="quadrants"></div>
 </section>
-<footer>Made by <a href="${SITE.author.url}">${esc(SITE.author.name)}</a>. Episode data (episode lists, air dates, in-universe years and species) comes from <a href="https://memory-alpha.fandom.com/">Memory Alpha</a>, used under the <a href="https://creativecommons.org/licenses/by-nc/4.0/">Creative Commons Attribution-NonCommercial</a> licence. This is a non-commercial fan project and is not affiliated with Memory Alpha, Fandom, CBS Studios or Paramount. Star Trek and related marks are trademarks of CBS Studios Inc.</footer>
+<footer>Made by <a href="${SITE.author.url}">${esc(SITE.author.name)}</a>. Episode data (episode lists, air dates, in-universe years and species) comes from <a href="https://memory-alpha.fandom.com/">Memory Alpha</a>, used under the <a href="https://creativecommons.org/licenses/by-nc/4.0/">Creative Commons Attribution-NonCommercial</a> licence. Data last updated <time datetime="${data.updated}">${formatTime(data.updated, 'UTC')}</time>. This is a non-commercial fan project and is not affiliated with Memory Alpha, Fandom, CBS Studios or Paramount. Star Trek and related marks are trademarks of CBS Studios Inc.</footer>
 <div id="info" aria-live="polite">Tap a dot, species name, series, season or episode for details.</div>
 </main>
 <script type="application/json" id="episodes">${safeJson(packed)}</script>
@@ -308,6 +313,8 @@ ${chartScript()}
   });
   deviceDark.addEventListener('change', showTheme);
   showTheme();
+  const updated = document.querySelector('footer time');
+  updated.textContent = new Date(updated.dateTime).toLocaleString('en-GB', ${JSON.stringify(TIME_FORMAT)});
   const info = document.getElementById('info');
   const hint = info.textContent;
   document.querySelector('.views').addEventListener('click', (e) => {

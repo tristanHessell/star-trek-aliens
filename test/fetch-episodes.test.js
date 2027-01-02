@@ -29,7 +29,7 @@ function project(t) {
     write('wiki.json', wiki);
     const run = spawnSync(process.execPath, ['-r', path.join(dir, 'wiki.js'), path.join(dir, 'scripts/fetch-episodes.js'), ...args], { encoding: 'utf8' });
     assert.strictEqual(run.status, 0, run.stderr);
-    return JSON.parse(fs.readFileSync(path.join(dir, 'data/episodes.json'), 'utf8')).episodes;
+    return JSON.parse(fs.readFileSync(path.join(dir, 'data/episodes.json'), 'utf8'));
   };
 }
 
@@ -45,9 +45,19 @@ const wiki = (summary, species) => ({
 
 test('a fetch picks up edited pages, and --offline reuses the last copy', (t) => {
   const run = project(t);
-  assert.deepStrictEqual(run(wiki('A [[Vulcan]].', 'Klingon'))[0].aliens, ['Klingon', 'Vulcan']);
+  assert.deepStrictEqual(run(wiki('A [[Vulcan]].', 'Klingon')).episodes[0].aliens, ['Klingon', 'Vulcan']);
   const edited = wiki('Nobody.', 'Trill');
-  assert.deepStrictEqual(run(edited, '--offline')[0].aliens, ['Klingon', 'Vulcan']);
-  assert.deepStrictEqual(run(edited, '--allow-drops')[0].aliens, ['Trill']);
-  assert.deepStrictEqual(run(edited, '--offline')[0].aliens, ['Trill']);
+  assert.deepStrictEqual(run(edited, '--offline').episodes[0].aliens, ['Klingon', 'Vulcan']);
+  assert.deepStrictEqual(run(edited, '--allow-drops').episodes[0].aliens, ['Trill']);
+  assert.deepStrictEqual(run(edited, '--offline').episodes[0].aliens, ['Trill']);
+});
+
+test('the updated time changes only when the episodes do', (t) => {
+  const run = project(t), file = (data) => JSON.stringify(data);
+  const first = run(wiki('A [[Vulcan]].', 'Klingon'));
+  assert.match(first.updated, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+  // Times are to the second, so wait for the next one.
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1100);
+  assert.strictEqual(file(run(wiki('A [[Vulcan]].', 'Klingon'))), file(first));
+  assert.ok(run(wiki('A [[Vulcan]].', 'Trill')).updated > first.updated);
 });
