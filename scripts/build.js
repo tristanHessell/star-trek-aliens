@@ -237,6 +237,7 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
 <div class="tools" hidden>
   <div role="group" aria-label="Zoom">Zoom ${ZOOMS.map((z, i) => `<button type="button" data-zoom="${i}" aria-pressed="${i === 0}">${z.label}</button>`).join('')}</div>
   <div role="group" aria-label="Scale" hidden>Scale <button type="button" data-scale="centred" aria-pressed="true">Centred</button><button type="button" data-scale="even" aria-pressed="false">Even</button></div>
+  <div role="group" aria-label="Order" hidden>Order <button type="button" data-order="aired" aria-pressed="true">Air date</button><button type="button" data-order="universe" aria-pressed="false">In-universe</button></div>
   <div role="group" aria-label="Series">Series <button type="button" data-series="" aria-pressed="true">All</button>${data.series.filter((s) => data.episodes.some((e) => e.series === s.id)).map((s) => `<button type="button" data-series="${esc(s.id)}" aria-pressed="false" aria-label="${esc(`${s.id}: ${s.name}`)}" title="${esc(s.name)}">${esc(s.id)}</button>`).join('')}</div>
 </div>
 <section class="view" role="tabpanel" id="view-series" aria-labelledby="tab-series" tabindex="0" data-view="series">
@@ -265,7 +266,7 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
 <div class="scroll" data-chart="pairs"></div>
 </section>
 <section class="view" role="tabpanel" id="view-variety" aria-labelledby="tab-variety" tabindex="0" data-view="variety" hidden>
-<p class="note">How many of the ${data.aliens.length} species in these charts are seen in each episode, in the order they first aired. Each dot is an episode; the line is the average of the 25 episodes around it. Labels at the top mark where each series starts. Several series often aired at once, so pick one to follow it alone.</p>
+<p class="note">How many of the ${data.aliens.length} species in these charts are seen in each episode, in the order they first aired or in in-universe chronological order. Each dot is an episode; the line is the average of the 25 episodes around it. Labels at the top mark each series' first aired episode, and the years below them are air years or in-universe years, to match the order. Series often overlap, so pick one to follow it alone.</p>
 <div class="scroll" data-chart="variety"></div>
 </section>
 <section class="view" role="tabpanel" id="view-absences" aria-labelledby="tab-absences" tabindex="0" data-view="absences" hidden>
@@ -340,7 +341,7 @@ ${chartScript()}
     leaning: { layout: (space) => LeaningChart.layoutLeaning(episodes, { ...shown, space }), render: LeaningChart.renderLeaning, describe: LeaningChart.describeLeaning,
       locate: LeaningChart.locateDot, boxOf: LeaningChart.dotBox, start: LeaningChart.START, move: LeaningChart.moveDot, placeIn: LeaningChart.dotIn },
   };
-  const shown = { zoom: 0, series: [], even: false }, drawn = {};
+  const shown = { zoom: 0, series: [], even: false, order: 'aired' }, drawn = {};
   const tools = document.querySelector('.tools');
   // Draws the charts in the open view, which can have more than one.
   function drawCharts() {
@@ -349,12 +350,14 @@ ${chartScript()}
     // These aren't coloured by quadrant.
     document.querySelector('.legend').hidden = ['pairs', 'variety'].includes(boxes[0]?.dataset.chart);
     tools.querySelector('[aria-label="Scale"]').hidden = ![...boxes].some((x) => x.dataset.chart === 'leaning');
+    tools.querySelector('[aria-label="Order"]').hidden = ![...boxes].some((x) => x.dataset.chart === 'variety');
     boxes.forEach(drawChart);
   }
   tools.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.zoom) shown.zoom = +b.dataset.zoom;
     else if (b.dataset.scale) shown.even = b.dataset.scale === 'even';
+    else if (b.dataset.order) shown.order = b.dataset.order;
     else {
       // Each series button adds or removes its series. With none left, all are shown, as with the All button.
       const id = b.dataset.series;
@@ -362,6 +365,7 @@ ${chartScript()}
     }
     tools.querySelectorAll('[data-zoom]').forEach((x) => x.setAttribute('aria-pressed', +x.dataset.zoom === shown.zoom));
     tools.querySelectorAll('[data-scale]').forEach((x) => x.setAttribute('aria-pressed', (x.dataset.scale === 'even') === shown.even));
+    tools.querySelectorAll('[data-order]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.order === shown.order));
     tools.querySelectorAll('[data-series]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.series ? shown.series.includes(x.dataset.series) : !shown.series.length));
     drawCharts();
   });
@@ -370,7 +374,7 @@ ${chartScript()}
     const order = box.dataset.chart, was = drawn[order];
     const kind = others[order] || { layout: () => EpisodeChart.layoutChart(episodes, order, shown), render: EpisodeChart.renderChart, describe: EpisodeChart.describe };
     tools.querySelector('[aria-label="Zoom"]').hidden = order in others;
-    if (was && (kind.fixed || (was.zoom === shown.zoom && was.even === shown.even && String(was.series) === String(shown.series)))) return;
+    if (was && (kind.fixed || (was.zoom === shown.zoom && was.even === shown.even && was.order === shown.order && String(was.series) === String(shown.series)))) return;
     episodes ??= EpisodeChart.unpackEpisodes(JSON.parse(document.getElementById('episodes').textContent));
     const chart = kind.layout(box.clientWidth);
     const scroll = was && !kind.placeIn ? EpisodeChart.scrollFor(was.chart, chart, box.scrollLeft, box.clientWidth, was.at) : 0;
