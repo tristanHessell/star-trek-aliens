@@ -262,11 +262,11 @@ ${Object.entries(BACKGROUNDS).map(([t, c]) => `<meta name="theme-color" media="(
 <div class="scroll" data-chart="seasons"></div>
 </section>
 <section class="view" role="tabpanel" id="view-aired" aria-labelledby="tab-aired" tabindex="0" data-view="aired" hidden>
-<p class="note">${data.episodes.length} episodes, in the order they first aired. Year labels mark the air year; shaded columns group each series. Filled dots mark species seen in the episode, hollow rings species only mentioned; the count on the right is episodes seen in.</p>
+<p class="note">${data.episodes.length} episodes, in the order they first aired. Year labels mark the air year. The ticks at the top show which series each episode is from, in separate rows where series overlap. Filled dots mark species seen in the episode, hollow rings species only mentioned; the count on the right is episodes seen in.</p>
 <div class="scroll" data-chart="aired"></div>
 </section>
 <section class="view" role="tabpanel" id="view-universe" aria-labelledby="tab-universe" tabindex="0" data-view="universe" hidden>
-<p class="note">The same episodes in in-universe chronological order, from time-travel trips to the 20th century to Discovery's 32nd century; episodes set in the same year keep air-date order. Year labels mark the in-universe year. Filled dots: seen; hollow rings: only mentioned.</p>
+<p class="note">The same episodes in in-universe chronological order, from time-travel trips to the 20th century to Discovery's 32nd century; episodes set in the same year keep air-date order. Year labels mark the in-universe year. The ticks at the top show which series each episode is from, in separate rows where series overlap. Filled dots: seen; hollow rings: only mentioned.</p>
 <div class="scroll" data-chart="universe"></div>
 </section>
 <section class="view" role="tabpanel" id="view-pairs" aria-labelledby="tab-pairs" tabindex="0" data-view="pairs" hidden>
